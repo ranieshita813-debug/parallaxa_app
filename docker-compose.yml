@@ -49,7 +49,8 @@ services:
       - "9092:9092"
     environment:
       PORT:        8080
-      DATABASE_URL: postgresql://${POSTGRES_USER:-parallaxa}:${POSTGRES_PASSWORD:-parallaxa_secret}@postgres:5432/${POSTGRES_DB:-parallaxa}
+      # JDBC URL for Spring Boot (jdbc: prefix required)
+      DATABASE_URL: jdbc:postgresql://${POSTGRES_USER:-parallaxa}:${POSTGRES_PASSWORD:-parallaxa_secret}@postgres:5432/${POSTGRES_DB:-parallaxa}
       JWT_SECRET:  ${JWT_SECRET}
       FIREBASE_SERVICE_ACCOUNT: ${FIREBASE_SERVICE_ACCOUNT:-}
       SPRING_PROFILES_ACTIVE: prod

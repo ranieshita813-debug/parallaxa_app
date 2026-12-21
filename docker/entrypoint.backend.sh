@@ -3,8 +3,10 @@ set -e
 
 # ── Wait for PostgreSQL to be ready ──────────────────────────
 if [ -n "$DATABASE_URL" ]; then
-  DB_HOST=$(echo "$DATABASE_URL" | sed -e 's|.*@||' -e 's|/.*||' -e 's|:.*||')
-  DB_PORT=$(echo "$DATABASE_URL" | sed -e 's|.*@||' -e 's|/.*||' -e 's|.*:||')
+  # Strip optional "jdbc:" prefix before parsing host:port
+  DB_URL=$(echo "$DATABASE_URL" | sed 's|^jdbc:||')
+  DB_HOST=$(echo "$DB_URL" | sed -e 's|.*@||' -e 's|/.*||' -e 's|:.*||')
+  DB_PORT=$(echo "$DB_URL" | sed -e 's|.*@||' -e 's|/.*||' -e 's|.*:||')
   DB_PORT=${DB_PORT:-5432}
 
   echo "Waiting for PostgreSQL at $DB_HOST:$DB_PORT ..."
