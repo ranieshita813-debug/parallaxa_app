@@ -120,7 +120,8 @@ public class PostService {
         // Personalization boosts
         if (currentUser != null) {
             // Social graph boost: boost posts from followed creators
-            if (following != null && following.contains(post.getAuthor())) {
+            // Compare by id (User has no equals/hashCode, so List.contains would use reference equality)
+            if (following != null && following.stream().anyMatch(f -> f.getId().equals(post.getAuthor().getId()))) {
                 score *= 2.5;
             }
             // Self-relevancy boost: slight boost to own posts
@@ -337,14 +338,23 @@ public class PostService {
         }
 
         // Decrement counters
+        Post originalPost = post.getRepostOf();
+        boolean isRepost = originalPost != null;
+
         if (post.getParentPost() != null) {
             Post parent = post.getParentPost();
             parent.setRepliesCount(Math.max(0, parent.getRepliesCount() - 1));
             postRepository.save(parent);
-        } else {
+        } else if (!isRepost) {
+            // Root post (not a repost): decrement author's post count
             User author = post.getAuthor();
             author.setPostsCount(Math.max(0, author.getPostsCount() - 1));
             userRepository.save(author);
+        }
+
+        if (isRepost) {
+            originalPost.setRepostsCount(Math.max(0, originalPost.getRepostsCount() - 1));
+            postRepository.save(originalPost);
         }
 
         // 1. Delete associated Likes

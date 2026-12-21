@@ -60,7 +60,9 @@ public class AuthService {
         if (faceImage != null && !faceImage.isEmpty()) {
             try {
                 avatarUrl = fileUploadService.uploadFile(faceImage);
-            } catch (Exception ignored) {}
+            } catch (Exception e) {
+                log.warn("Failed to upload face image during registration", e);
+            }
         }
 
         var user = User.builder()
