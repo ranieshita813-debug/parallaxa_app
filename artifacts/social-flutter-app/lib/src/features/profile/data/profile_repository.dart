@@ -26,7 +26,7 @@ class ProfileRepository {
   }) async {
     final response = await _dio.get(
       'users/$userId/posts',
-      queryParameters: {'cursor': ?cursor, 'limit': limit},
+      queryParameters: {'cursor': cursor, 'limit': limit},
     );
     return PostPage.fromJson(response.data);
   }
@@ -50,12 +50,12 @@ class ProfileRepository {
     final response = await _dio.put(
       'users/me',
       data: {
-        'displayName': ?displayName,
-        'bio': ?bio,
-        'website': ?website,
-        'avatarUrl': ?avatarUrl,
-        'coverUrl': ?coverUrl,
-        'isPrivate': ?isPrivate,
+        'displayName': displayName,
+        'bio': bio,
+        'website': website,
+        'avatarUrl': avatarUrl,
+        'coverUrl': coverUrl,
+        'isPrivate': isPrivate,
       },
     );
     return User.fromJson(response.data);

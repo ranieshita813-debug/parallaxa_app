@@ -345,8 +345,9 @@ public class PostService {
             Post parent = post.getParentPost();
             parent.setRepliesCount(Math.max(0, parent.getRepliesCount() - 1));
             postRepository.save(parent);
-        } else if (!isRepost) {
-            // Root post (not a repost): decrement author's post count
+        } else {
+            // Root-level post (top-level post or repost): decrement author's post count
+            // Reposts go through this branch too since parentPost is null for reposts.
             User author = post.getAuthor();
             author.setPostsCount(Math.max(0, author.getPostsCount() - 1));
             userRepository.save(author);

@@ -30,7 +30,7 @@ class PostRepository {
   Future<PostPage> getFeed({String? cursor, int limit = 20}) async {
     final response = await _dio.get(
       'feed',
-      queryParameters: {'cursor': ?cursor, 'limit': limit},
+      queryParameters: {'cursor': cursor, 'limit': limit},
     );
     return PostPage.fromJson(response.data);
   }
@@ -39,7 +39,7 @@ class PostRepository {
     try {
       final response = await _dio.get(
         'feed/following',
-        queryParameters: {'cursor': ?cursor, 'limit': limit},
+        queryParameters: {'cursor': cursor, 'limit': limit},
       );
       return PostPage.fromJson(response.data);
     } catch (_) {
@@ -58,12 +58,12 @@ class PostRepository {
     final response = await _dio.post(
       'posts',
       data: {
-        'content': ?content,
-        'imageUrl': ?imageUrl,
-        'videoUrl': ?videoUrl,
-        'location': ?location,
-        'hashtags': ?hashtags,
-        'parentPostId': ?parentPostId,
+        'content': content,
+        'imageUrl': imageUrl,
+        'videoUrl': videoUrl,
+        'location': location,
+        'hashtags': hashtags,
+        'parentPostId': parentPostId,
       },
     );
     return Post.fromJson(response.data);
@@ -72,7 +72,7 @@ class PostRepository {
   Future<PostPage> getExplorePosts({String? cursor, int limit = 20}) async {
     final response = await _dio.get(
       'explore',
-      queryParameters: {'cursor': ?cursor, 'limit': limit},
+      queryParameters: {'cursor': cursor, 'limit': limit},
     );
     return PostPage.fromJson(response.data);
   }
