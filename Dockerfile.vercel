@@ -1,0 +1,54 @@
+# =============================================================================
+# Dockerfile.vercel — Parallaxa backend ONLY (Spring Boot, Java 21)
+#
+# Deploy on Vercel Container Runtime:
+#   vercel link
+#   vercel project update --framework container --yes
+#   vercel deploy --prod
+#
+# Required Vercel project env vars (set in dashboard or via `vercel env add`):
+#   DATABASE_URL      = jdbc:postgresql://<host>:5432/<db>   (external Postgres)
+#   JWT_SECRET        = <random 64+ hex string>
+#   PORT              = 8080
+#   SPRING_PROFILES_ACTIVE = prod        (also set in Dockerfile)
+# Optional:
+#   FIREBASE_SERVICE_ACCOUNT
+#   POSTGRES_USER / POSTGRES_PASSWORD   (only if DATABASE_URL not used)
+# =============================================================================
+
+# ── Stage 1: Build JAR with Maven ───────────────────────────────────────────
+FROM maven:3.9.9-eclipse-temurin-21-alpine AS builder
+
+WORKDIR /app
+
+# Cache dependency layer separately
+COPY artifacts/api-server-java/pom.xml .
+RUN mvn dependency:go-offline -q
+
+# Copy source and build
+COPY artifacts/api-server-java/src ./src
+RUN mvn clean package -DskipTests -q
+
+# ── Stage 2: Lean production image ──────────────────────────────────────────
+FROM eclipse-temurin:21-jre AS runner
+
+# netcat used by entrypoint to wait for Postgres
+RUN apt-get update && apt-get install -y --no-install-recommends netcat-openbsd \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+RUN mkdir -p /app/uploads
+
+COPY --from=builder /app/target/*.jar app.jar
+
+# Entrypoint waits for Postgres, then launches Spring Boot
+COPY docker/entrypoint.backend.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+# Spring Boot reads server.port=${PORT:8080}; Vercel routes HTTP to this port
+ENV PORT=8080
+ENV SPRING_PROFILES_ACTIVE=prod
+
+EXPOSE 8080
+
+ENTRYPOINT ["/entrypoint.sh"]
