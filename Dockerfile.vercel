@@ -41,8 +41,8 @@ RUN mkdir -p /app/uploads
 
 COPY --from=builder /app/target/*.jar app.jar
 
-# Entrypoint waits for Postgres, then launches Spring Boot
-COPY docker/entrypoint.backend.sh /entrypoint.sh
+# Entrypoint starts Spring Boot immediately (no DB wait — serverless startup timeout)
+COPY docker/entrypoint.backend.vercel.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
 # Spring Boot reads server.port=${PORT:8080}; Vercel routes HTTP to this port
