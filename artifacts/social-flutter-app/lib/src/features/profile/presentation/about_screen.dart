@@ -10,12 +10,12 @@ class AboutScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(title: const Text('About Parallaxa')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+      body: const SingleChildScrollView(
+        padding: EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Center(
+            Center(
               child: Column(
                 children: [
                   Text(
@@ -33,13 +33,13 @@ class AboutScreen extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 40),
-            const Text(
+            SizedBox(height: 40),
+            Text(
               'About the App',
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
             ),
-            const SizedBox(height: 12),
-            const Text(
+            SizedBox(height: 12),
+            Text(
               'Parallaxa is a modern social networking platform designed to connect people through shared experiences, stories, and real-time messaging. Built with speed and security in mind, it provides a seamless experience for users to express themselves and discover trending content.',
               style: TextStyle(
                 fontSize: 16,
@@ -47,12 +47,12 @@ class AboutScreen extends StatelessWidget {
                 color: AppColors.foreground,
               ),
             ),
-            const SizedBox(height: 32),
-            const Text(
+            SizedBox(height: 32),
+            Text(
               'Developer',
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             _DeveloperInfoRow(
               icon: HugeIcons.strokeRoundedUser,
               label: 'Name',
@@ -68,8 +68,8 @@ class AboutScreen extends StatelessWidget {
               label: 'Website',
               value: 'https://prasenjeet.dev',
             ),
-            const SizedBox(height: 40),
-            const Center(
+            SizedBox(height: 40),
+            Center(
               child: Text(
                 '© 2024 Parallaxa Inc. All rights reserved.',
                 style: TextStyle(fontSize: 14, color: AppColors.textMuted),
