@@ -5,16 +5,22 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.parallaxa.api.entity.FaceProfile;
 import com.parallaxa.api.repository.FaceProfileRepository;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 @RestController
 @RequestMapping("/api/v1/face")
 public class FaceRecognitionController {
+
+    private static final Pattern SAFE_USER_ID = Pattern.compile("^[a-zA-Z0-9_-]{1,128}$");
 
     private final FaceProfileRepository repository;
     private final ObjectMapper objectMapper;
@@ -22,6 +28,18 @@ public class FaceRecognitionController {
 
     @Value("${ml.api.base-url:http://localhost:8001}")
     private String mlApiBaseUrl;
+
+    @Value("${ml.api.key:}")
+    private String mlApiKey;
+
+    private HttpHeaders mlHeaders() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        if (mlApiKey != null && !mlApiKey.isBlank()) {
+            headers.set("X-API-Key", mlApiKey);
+        }
+        return headers;
+    }
 
     public FaceRecognitionController(FaceProfileRepository repository, ObjectMapper objectMapper) {
         this.repository = repository;
