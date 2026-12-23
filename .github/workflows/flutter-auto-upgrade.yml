@@ -64,7 +64,7 @@ jobs:
         uses: peter-evans/create-pull-request@v6
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          commit-message: chore: auto-upgrade Flutter dependencies
+          commit-message: "chore: auto-upgrade Flutter dependencies"
           title: "chore: auto-upgrade Flutter dependencies"
           body: |
             Auto-upgraded Flutter dependencies to latest major versions.
