@@ -50,6 +50,7 @@ Thumbs.db
 
 # Flutter
 **/android/
+!artifacts/social-flutter-app/android/settings.gradle.kts
 **/ios/
 **/windows/
 **/linux/
