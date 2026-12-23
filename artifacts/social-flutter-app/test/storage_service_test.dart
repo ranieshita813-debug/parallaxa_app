@@ -41,7 +41,7 @@ void main() {
       SharedPreferences.setMockInitialValues({'theme_mode': 'dark'});
       final prefs = await SharedPreferences.getInstance();
       mockSecure = MockFlutterSecureStorage();
-      storageService = StorageService(prefs, _secure: mockSecure);
+      storageService = StorageService(prefs, secure: mockSecure);
     });
 
     test('get/set Theme preference from SharedPreferences', () async {
