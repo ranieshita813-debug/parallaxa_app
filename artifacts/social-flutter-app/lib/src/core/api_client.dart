@@ -137,7 +137,6 @@ final dioProvider = Provider<Dio>((ref) {
               extra: response.extra,
               headers: response.headers,
               isRedirect: response.isRedirect,
-              persisted: response.persisted,
             );
           }
         } catch (e) {
