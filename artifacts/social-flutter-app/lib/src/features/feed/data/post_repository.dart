@@ -9,17 +9,17 @@ final postRepositoryProvider = Provider<PostRepository>((ref) {
 
 final publicFeedProvider = FutureProvider<List<Post>>((ref) async {
   final page = await ref.watch(postRepositoryProvider).getFeed();
-  return page.posts;
+  return page.items;
 });
 
 final followingFeedProvider = FutureProvider<List<Post>>((ref) async {
   final page = await ref.watch(postRepositoryProvider).getFollowingFeed();
-  return page.posts;
+  return page.items;
 });
 
 final trendingFeedProvider = FutureProvider<List<Post>>((ref) async {
   final page = await ref.watch(postRepositoryProvider).getExplorePosts();
-  return page.posts;
+  return page.items;
 });
 
 class PostRepository {
@@ -27,26 +27,28 @@ class PostRepository {
 
   PostRepository(this._dio);
 
+  /// Get cursor-paginated feed — v2 returns { items, nextCursor, size, hasNext, totalElements }
   Future<PostPage> getFeed({String? cursor, int limit = 20}) async {
     final response = await _dio.get(
-      'feed',
-      queryParameters: {'cursor': cursor, 'limit': limit},
+      'posts',
+      queryParameters: {'cursor': cursor, 'size': limit},
     );
-    return PostPage.fromJson(response.data);
+    return PostPage.fromJson(response.data as Map<String, dynamic>);
   }
 
   Future<PostPage> getFollowingFeed({String? cursor, int limit = 20}) async {
     try {
       final response = await _dio.get(
-        'feed/following',
-        queryParameters: {'cursor': cursor, 'limit': limit},
+        'posts/following',
+        queryParameters: {'cursor': cursor, 'size': limit},
       );
-      return PostPage.fromJson(response.data);
+      return PostPage.fromJson(response.data as Map<String, dynamic>);
     } catch (_) {
-      return PostPage(posts: const [], nextCursor: null);
+      return PostPage(items: const [], nextCursor: null);
     }
   }
 
+  /// Create post — multipart form data.
   Future<Post> createPost({
     String? content,
     String? imageUrl,
@@ -66,20 +68,20 @@ class PostRepository {
         'parentPostId': parentPostId,
       },
     );
-    return Post.fromJson(response.data);
+    return Post.fromJson(response.data as Map<String, dynamic>);
   }
 
   Future<PostPage> getExplorePosts({String? cursor, int limit = 20}) async {
     final response = await _dio.get(
-      'explore',
-      queryParameters: {'cursor': cursor, 'limit': limit},
+      'posts/explore',
+      queryParameters: {'cursor': cursor, 'size': limit},
     );
-    return PostPage.fromJson(response.data);
+    return PostPage.fromJson(response.data as Map<String, dynamic>);
   }
 
   Future<Post> getPost(String postId) async {
     final response = await _dio.get('posts/$postId');
-    return Post.fromJson(response.data);
+    return Post.fromJson(response.data as Map<String, dynamic>);
   }
 
   Future<void> likePost(String postId) async {
@@ -95,8 +97,11 @@ class PostRepository {
   }
 
   Future<PostPage> getPostReplies(String postId) async {
-    final response = await _dio.get('posts/$postId/replies');
-    return PostPage.fromJson(response.data);
+    final response = await _dio.get(
+      'posts/$postId/replies',
+      queryParameters: {'size': 20},
+    );
+    return PostPage.fromJson(response.data as Map<String, dynamic>);
   }
 
   Future<void> repostPost(String postId, {String? content}) async {

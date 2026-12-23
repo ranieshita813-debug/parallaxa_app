@@ -495,7 +495,7 @@ final searchUsersProvider = FutureProvider.family<List<UserSummary>, String>((
   if (query.isEmpty) return [];
   final dio = ref.watch(dioProvider);
   final response = await dio.get(
-    '/search',
+    'search',
     queryParameters: {'q': query, 'type': 'users'},
   );
   final users = (response.data['users'] as List)

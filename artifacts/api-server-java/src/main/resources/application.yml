@@ -1,0 +1,126 @@
+# =============================================================================
+# Parallaxa API Server — Application Configuration
+# =============================================================================
+
+spring:
+  application:
+    name: parallaxa-api
+
+  # Datasource (PostgreSQL in production, H2 in tests)
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/parallaxa}
+    username: ${POSTGRES_USER:parallaxa}
+    password: ${POSTGRES_PASSWORD:parallaxa_secret}
+    hikari:
+      connection-timeout: 30000
+      validation-timeout: 5000
+      idle-timeout: 300000
+      max-lifetime: 1200000
+      maximum-pool-size: 10
+      minimum-idle: 2
+
+  jpa:
+    hibernate:
+      ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO:validate}
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: false
+
+  # Cache (Caffeine)
+  cache:
+    type: caffeine
+    caffeine:
+      spec: maximumSize=500,expireAfterWrite=600s
+
+  # Multipart uploads
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 10MB
+      max-request-size: 15MB
+
+# =============================================================================
+# Server
+# =============================================================================
+server:
+  port: ${PORT:8080}
+  forward-headers-strategy: framework
+  tomcat:
+    max-connections: 500
+    threads:
+      max: 200
+
+# =============================================================================
+# API Versioning
+# =============================================================================
+api:
+  versioning:
+    enabled: true
+    default-version: v1
+    supported-versions: v1,v2
+    deprecated-versions: v1
+    header-deprecation: true
+    header-sunset: true
+
+# =============================================================================
+# Security / JWT
+# =============================================================================
+application:
+  security:
+    jwt:
+      secret-key: ${JWT_SECRET:change-me-in-production-min-64-hex-chars}
+      expiration: 2592000000 # 30 days in ms
+      refresh-expiration: 604800000 # 7 days in ms
+  upload:
+    dir: ${UPLOAD_DIR:/app/uploads}
+
+# =============================================================================
+# Rate Limiting (Bucket4j)
+# =============================================================================
+bucket4j:
+  enabled: true
+  default:
+    capacity: 100
+    refill-tokens: 100
+    refill-duration-seconds: 60
+
+# =============================================================================
+# Actuator / Health
+# =============================================================================
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    tags:
+      application: parallaxa-api
+      environment: ${ENVIRONMENT:development}
+
+# =============================================================================
+# OpenAPI / Swagger
+# =============================================================================
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+  packages-to-scan: com.parallaxa.api
+
+# =============================================================================
+# Logging
+# =============================================================================
+logging:
+  level:
+    root: INFO
+    com.parallaxa.api: DEBUG
+    org.springframework.web: INFO
+    org.hibernate.SQL: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"

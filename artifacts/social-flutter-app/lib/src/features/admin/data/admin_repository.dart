@@ -28,9 +28,9 @@ class AdminStats {
 
   factory AdminStats.fromJson(Map<String, dynamic> json) {
     return AdminStats(
-      totalUsers: json['users'] as int? ?? 0,
-      totalPosts: json['posts'] as int? ?? 0,
-      totalStories: json['stories'] as int? ?? 0,
+      totalUsers: json['totalUsers'] as int? ?? 0,
+      totalPosts: json['totalPosts'] as int? ?? 0,
+      totalStories: json['totalStories'] as int? ?? 0,
     );
   }
 }
@@ -40,33 +40,40 @@ class AdminRepository {
 
   AdminRepository(this._dio);
 
+  /// Freeze user — v2: POST /api/v2/admin/users/{userId}/freeze
   Future<void> freezeUser(String userId) async {
     await _dio.post('admin/users/$userId/freeze');
   }
 
+  /// Unfreeze user — v2: POST /api/v2/admin/users/{userId}/unfreeze
   Future<void> unfreezeUser(String userId) async {
     await _dio.post('admin/users/$userId/unfreeze');
   }
 
+  /// Approve verification — v2: POST /api/v2/admin/users/{userId}/approve-verification
   Future<void> approveVerification(String userId) async {
     await _dio.post('admin/users/$userId/approve-verification');
   }
 
+  /// Delete post — v2: DELETE /api/v2/admin/posts/{postId}
   Future<void> deletePost(String postId) async {
     await _dio.delete('admin/posts/$postId');
   }
 
+  /// Get platform stats — v2: GET /api/v2/admin/stats
   Future<AdminStats> getStats() async {
     final response = await _dio.get('admin/stats');
-    return AdminStats.fromJson(response.data);
+    return AdminStats.fromJson(response.data as Map<String, dynamic>);
   }
 
+  /// Get all users — v2: GET /api/v2/admin/users
   Future<List<User>> getUsers() async {
     final response = await _dio.get('admin/users');
-    final data = response.data['users'] as List;
-    return data.map((u) => User.fromJson(u)).toList();
+    final data = response.data['items'] as List? ?? response.data as List;
+    return data.map((u) => User.fromJson(u as Map<String, dynamic>)).toList();
   }
 
+  /// Verify user — v2: POST /api/v2/admin/users/{userId}/approve-verification
   Future<void> verifyUser(String userId) async {
     await _dio.post('admin/users/$userId/approve-verification');
   }

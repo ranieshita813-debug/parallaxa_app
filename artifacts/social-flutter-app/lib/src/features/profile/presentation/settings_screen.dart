@@ -179,7 +179,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     try {
       final dio = ref.read(dioProvider);
       final stopwatch = Stopwatch()..start();
-      await dio.get('auth/check-username?username=latency_test_dummy_user');
+      await dio.get(
+        'auth/check-username',
+        queryParameters: {'username': 'latency_test_dummy_user'},
+      );
       stopwatch.stop();
       if (mounted) {
         setState(() {

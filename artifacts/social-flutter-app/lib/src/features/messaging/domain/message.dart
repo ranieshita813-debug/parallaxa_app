@@ -49,12 +49,22 @@ class Conversation {
   Map<String, dynamic> toJson() => _$ConversationToJson(this);
 }
 
+/// v2 cursor-paginated page of messages.
 @JsonSerializable()
 class MessagePage {
-  final List<Message> messages;
+  final List<Message> items;
   final String? nextCursor;
+  final int size;
+  final bool hasNext;
+  final int totalElements;
 
-  MessagePage({required this.messages, this.nextCursor});
+  MessagePage({
+    required this.items,
+    this.nextCursor,
+    this.size = 30,
+    this.hasNext = false,
+    this.totalElements = 0,
+  });
 
   factory MessagePage.fromJson(Map<String, dynamic> json) =>
       _$MessagePageFromJson(json);

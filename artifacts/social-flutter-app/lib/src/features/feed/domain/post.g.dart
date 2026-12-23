@@ -26,6 +26,9 @@ Post _$PostFromJson(Map<String, dynamic> json) => Post(
   isLiked: json['isLiked'] as bool,
   isSaved: json['isSaved'] as bool,
   createdAt: DateTime.parse(json['createdAt'] as String),
+  updatedAt: json['updatedAt'] == null
+      ? null
+      : DateTime.parse(json['updatedAt'] as String),
 );
 
 Map<String, dynamic> _$PostToJson(Post instance) => <String, dynamic>{
@@ -44,6 +47,7 @@ Map<String, dynamic> _$PostToJson(Post instance) => <String, dynamic>{
   'isLiked': instance.isLiked,
   'isSaved': instance.isSaved,
   'createdAt': instance.createdAt.toIso8601String(),
+  'updatedAt': instance.updatedAt?.toIso8601String(),
 };
 
 UserSummary _$UserSummaryFromJson(Map<String, dynamic> json) => UserSummary(
@@ -59,24 +63,30 @@ UserSummary _$UserSummaryFromJson(Map<String, dynamic> json) => UserSummary(
 
 Map<String, dynamic> _$UserSummaryToJson(UserSummary instance) =>
     <String, dynamic>{
-      'id': instance.id,
-      'username': instance.username,
-      'displayName': instance.displayName,
-      'avatarUrl': instance.avatarUrl,
-      'isVerified': instance.isVerified,
-      'isFollowing': instance.isFollowing,
-      'hasStory': instance.hasStory,
-      'hasUnviewedStory': instance.hasUnviewedStory,
-    };
+  'id': instance.id,
+  'username': instance.username,
+  'displayName': instance.displayName,
+  'avatarUrl': instance.avatarUrl,
+  'isVerified': instance.isVerified,
+  'isFollowing': instance.isFollowing,
+  'hasStory': instance.hasStory,
+  'hasUnviewedStory': instance.hasUnviewedStory,
+};
 
 PostPage _$PostPageFromJson(Map<String, dynamic> json) => PostPage(
-  posts: (json['posts'] as List<dynamic>)
+  items: (json['items'] as List<dynamic>)
       .map((e) => Post.fromJson(e as Map<String, dynamic>))
       .toList(),
   nextCursor: json['nextCursor'] as String?,
+  size: (json['size'] as num?)?.toInt() ?? 20,
+  hasNext: json['hasNext'] as bool? ?? false,
+  totalElements: (json['totalElements'] as num?)?.toInt() ?? 0,
 );
 
 Map<String, dynamic> _$PostPageToJson(PostPage instance) => <String, dynamic>{
-  'posts': instance.posts,
+  'items': instance.items,
   'nextCursor': instance.nextCursor,
+  'size': instance.size,
+  'hasNext': instance.hasNext,
+  'totalElements': instance.totalElements,
 };

@@ -21,25 +21,31 @@ NotificationItem _$NotificationItemFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$NotificationItemToJson(NotificationItem instance) =>
     <String, dynamic>{
-      'id': instance.id,
-      'type': instance.type,
-      'fromUser': instance.fromUser,
-      'post': instance.post,
-      'commentContent': instance.commentContent,
-      'isRead': instance.isRead,
-      'createdAt': instance.createdAt.toIso8601String(),
-    };
+  'id': instance.id,
+  'type': instance.type,
+  'fromUser': instance.fromUser,
+  'post': instance.post,
+  'commentContent': instance.commentContent,
+  'isRead': instance.isRead,
+  'createdAt': instance.createdAt.toIso8601String(),
+};
 
 NotificationPage _$NotificationPageFromJson(Map<String, dynamic> json) =>
     NotificationPage(
-      notifications: (json['notifications'] as List<dynamic>)
+      items: (json['items'] as List<dynamic>)
           .map((e) => NotificationItem.fromJson(e as Map<String, dynamic>))
           .toList(),
       nextCursor: json['nextCursor'] as String?,
+      size: (json['size'] as num?)?.toInt() ?? 20,
+      hasNext: json['hasNext'] as bool? ?? false,
+      totalElements: (json['totalElements'] as num?)?.toInt() ?? 0,
     );
 
 Map<String, dynamic> _$NotificationPageToJson(NotificationPage instance) =>
     <String, dynamic>{
-      'notifications': instance.notifications,
-      'nextCursor': instance.nextCursor,
-    };
+  'items': instance.items,
+  'nextCursor': instance.nextCursor,
+  'size': instance.size,
+  'hasNext': instance.hasNext,
+  'totalElements': instance.totalElements,
+};

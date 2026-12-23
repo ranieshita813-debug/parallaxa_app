@@ -31,14 +31,17 @@ class AuthRepository {
 
   AuthRepository(this._dio);
 
+  /// Login — returns [AuthResponse] with token and user.
   Future<AuthResponse> login(String email, String password) async {
     final response = await _dio.post(
       'auth/login',
       data: {'email': email, 'password': password},
     );
-    return AuthResponse.fromJson(response.data);
+    // response.data is already unwrapped from the ApiResponse envelope
+    return AuthResponse.fromJson(response.data as Map<String, dynamic>);
   }
 
+  /// Register — multipart or JSON, returns [AuthResponse].
   Future<AuthResponse> register({
     required String username,
     required String email,
@@ -69,16 +72,17 @@ class AuthRepository {
     }
 
     final response = await _dio.post('auth/register', data: formData);
-    return AuthResponse.fromJson(response.data);
+    return AuthResponse.fromJson(response.data as Map<String, dynamic>);
   }
 
   Future<void> logout() async {
     await _dio.post('auth/logout');
   }
 
+  /// Get current user profile — returns [User] (unwrapped from envelope).
   Future<User> getMe() async {
     final response = await _dio.get('auth/me');
-    return User.fromJson(response.data);
+    return User.fromJson(response.data as Map<String, dynamic>);
   }
 
   Future<AuthResponse> verify2FA(String email, String code) async {
@@ -86,7 +90,7 @@ class AuthRepository {
       'auth/2fa/verify',
       data: {'email': email, 'code': code},
     );
-    return AuthResponse.fromJson(response.data);
+    return AuthResponse.fromJson(response.data as Map<String, dynamic>);
   }
 
   Future<bool> checkUsername(String username) async {
@@ -94,7 +98,8 @@ class AuthRepository {
       'auth/check-username',
       queryParameters: {'username': username},
     );
-    return response.data['available'] ?? false;
+    // v2 envelope data: { "available": true }
+    return response.data['available'] as bool? ?? false;
   }
 
   Future<List<String>> suggestUsernames(String username) async {
@@ -102,6 +107,7 @@ class AuthRepository {
       'auth/suggest-usernames',
       queryParameters: {'username': username},
     );
+    // v2 envelope data: { "suggestions": [...] }
     return List<String>.from(response.data['suggestions'] ?? []);
   }
 

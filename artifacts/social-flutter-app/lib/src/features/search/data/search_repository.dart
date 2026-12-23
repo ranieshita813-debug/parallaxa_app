@@ -13,19 +13,21 @@ class SearchRepository {
 
   SearchRepository(this._dio);
 
+  /// Search — v2: GET /api/v2/search?q=...&type=...
   Future<SearchResults> search(String query, {String type = 'all'}) async {
     final response = await _dio.get(
       'search',
       queryParameters: {'q': query, 'type': type},
     );
-    return SearchResults.fromJson(response.data);
+    return SearchResults.fromJson(response.data as Map<String, dynamic>);
   }
 
+  /// Get explore posts — v2: GET /api/v2/posts/explore
   Future<PostPage> getExplorePosts({String? cursor, int limit = 20}) async {
     final response = await _dio.get(
-      'explore',
-      queryParameters: {'cursor': cursor, 'limit': limit},
+      'posts/explore',
+      queryParameters: {'cursor': cursor, 'size': limit},
     );
-    return PostPage.fromJson(response.data);
+    return PostPage.fromJson(response.data as Map<String, dynamic>);
   }
 }
