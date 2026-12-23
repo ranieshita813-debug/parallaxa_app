@@ -28,8 +28,8 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.19.0'
           channel: 'stable'
-          # You can specify a version if needed, e.g., flutter-version: '3.19.0'
 
       - name: Install dependencies
         working-directory: artifacts/social-flutter-app
