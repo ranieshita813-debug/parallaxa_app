@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -15,8 +17,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    compilerOptions {
-        jvmTarget = JavaVersion.VERSION_17
+    kotlinOptions {
+        jvmTarget = JvmTarget.fromTarget("17")
     }
 
     defaultConfig {
