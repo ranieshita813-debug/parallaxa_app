@@ -1,9 +1,13 @@
+import hmac
+import time
+from collections import defaultdict
 from typing import Any
 
 import httpx
 import numpy as np
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
@@ -24,6 +28,38 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+_rate_limit_buckets: dict[str, list[float]] = defaultdict(list)
+
+
+@app.middleware("http")
+async def security_middleware(request: Request, call_next):
+    # 1. Per-IP sliding-window rate limit
+    client_ip = request.client.host if request.client else "unknown"
+    now = time.time()
+    window_start = now - 60.0
+    bucket = [ts for ts in _rate_limit_buckets[client_ip] if ts > window_start]
+    if len(bucket) >= settings.rate_limit_per_minute:
+        return JSONResponse(status_code=429, content={"detail": "Rate limit exceeded"})
+    bucket.append(now)
+    _rate_limit_buckets[client_ip] = bucket
+
+    # 2. Constant-time API key check for /api/v1/* when API_AUTH_KEY is configured
+    if settings.api_auth_key and request.url.path.startswith("/api/v1/"):
+        api_key = request.headers.get("x-api-key", "")
+        auth_header = request.headers.get("authorization", "")
+        bearer = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
+        provided = api_key or bearer
+        if not provided or not hmac.compare_digest(provided, settings.api_auth_key):
+            return JSONResponse(status_code=401, content={"detail": "Unauthorized"})
+
+    response = await call_next(request)
+    # 3. Security headers
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 class ChatMessage(BaseModel):
@@ -91,13 +127,27 @@ class HashtagRequest(BaseModel):
 
 
 class FaceDetectRequest(BaseModel):
-    image_base64: str = Field(..., min_length=1)
+    image_base64: str = Field(..., min_length=1, max_length=7_000_000)
 
 
 class FaceVerifyRequest(BaseModel):
     embedding_a: list[float] = Field(..., min_length=1)
     embedding_b: list[float] = Field(..., min_length=1)
     threshold: float = Field(default=0.85, ge=0.0, le=1.0)
+
+
+class ValidateNameRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=100)
+
+
+class UsernameSuggestRequest(BaseModel):
+    display_name: str = Field(..., min_length=1, max_length=100)
+    count: int = Field(default=5, ge=1, le=15)
+
+
+class AvatarGenerateRequest(BaseModel):
+    seed: str = Field(..., min_length=1, max_length=100)
+    size: int = Field(default=256, ge=64, le=1024)
 
 
 @app.get("/health")
@@ -331,4 +381,84 @@ def ml_face_verify(req: FaceVerifyRequest) -> dict[str, Any]:
         "matched": similarity >= req.threshold,
         "similarity": round(similarity, 6),
         "threshold": req.threshold,
+    }
+
+
+@app.post("/api/v1/llm/validate-name")
+async def llm_validate_name(req: ValidateNameRequest) -> dict[str, Any]:
+    name = req.name.strip()
+    if settings.openai_api_key:
+        chat_req = ChatRequest(
+            messages=[
+                ChatMessage(
+                    role="system",
+                    content=(
+                        "You are a name validator. Reply with JSON: "
+                        '{"valid": true/false, "reason": "short reason"}. '
+                        "Reject profanity, spam, or obvious gibberish."
+                    ),
+                ),
+                ChatMessage(role="user", content=name),
+            ],
+            temperature=0.0,
+            max_tokens=80,
+        )
+        res = await llm_chat(chat_req)
+        return {"provider": res["provider"], "name": name, "raw": res["reply"]}
+
+    banned = {"admin", "root", "test", "null", "undefined", "nsfw"}
+    valid = len(name) >= 2 and any(c.isalpha() for c in name) and name.lower() not in banned
+    reason = "Looks good" if valid else "Name must be at least 2 characters, contain letters, and not be reserved."
+    return {"provider": "rule-fallback", "name": name, "valid": valid, "reason": reason}
+
+
+@app.post("/api/v1/ml/username-suggest")
+def ml_username_suggest(req: UsernameSuggestRequest) -> dict[str, Any]:
+    import re
+
+    clean = re.sub(r"[^a-zA-Z0-9\s]", "", req.display_name).strip().lower()
+    parts = [p for p in clean.split() if p]
+    base = "_".join(parts) if parts else "user"
+    compact = "".join(parts) if parts else "user"
+    candidates = [
+        base,
+        compact,
+        f"{compact}_official",
+        f"{parts[0]}_{parts[-1][0]}" if len(parts) > 1 else f"{base}_app",
+        f"{compact}26",
+        f"the_{base}",
+        f"{base}_dev",
+        f"{compact}_x",
+    ]
+    unique = list(dict.fromkeys(candidates))[: req.count]
+    return {"display_name": req.display_name, "suggestions": unique}
+
+
+@app.post("/api/v1/ml/avatar/generate")
+def ml_avatar_generate(req: AvatarGenerateRequest) -> dict[str, Any]:
+    import base64
+    import hashlib
+
+    digest = hashlib.sha256(req.seed.encode("utf-8")).hexdigest()
+    bg1 = f"#{digest[0:6]}"
+    bg2 = f"#{digest[6:12]}"
+    initials = "".join([w[0].upper() for w in req.seed.strip().split()[:2] if w]) or "U"
+    s = req.size
+    font_size = int(s * 0.4)
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{s}" height="{s}" viewBox="0 0 {s} {s}">'
+        f'<defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">'
+        f'<stop offset="0%" stop-color="{bg1}"/><stop offset="100%" stop-color="{bg2}"/>'
+        f"</linearGradient></defs>"
+        f'<rect width="{s}" height="{s}" rx="{s // 2}" fill="url(#g)"/>'
+        f'<text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" '
+        f'fill="#ffffff" font-family="Arial, sans-serif" font-weight="bold" font-size="{font_size}">'
+        f"{initials}</text></svg>"
+    )
+    b64 = base64.b64encode(svg.encode("utf-8")).decode("ascii")
+    return {
+        "seed": req.seed,
+        "format": "svg",
+        "data_url": f"data:image/svg+xml;base64,{b64}",
+        "svg": svg,
     }
