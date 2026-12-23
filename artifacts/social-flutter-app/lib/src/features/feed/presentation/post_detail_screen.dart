@@ -506,10 +506,8 @@ class _ParentPostView extends StatelessWidget {
                 onPressed: () {},
               ),
               IconButton(
-                icon: const HugeIcon(
-                  icon: post.isLiked
-                      ? HugeIcons.strokeRoundedFavourite
-                      : HugeIcons.strokeRoundedFavourite,
+                icon: HugeIcon(
+                  icon: HugeIcons.strokeRoundedFavourite,
                   color: post.isLiked
                       ? AppColors.like
                       : AppColors.mutedForeground,
@@ -517,10 +515,8 @@ class _ParentPostView extends StatelessWidget {
                 onPressed: () {},
               ),
               IconButton(
-                icon: const HugeIcon(
-                  icon: post.isSaved
-                      ? HugeIcons.strokeRoundedBookmark01
-                      : HugeIcons.strokeRoundedBookmark01,
+                icon: HugeIcon(
+                  icon: HugeIcons.strokeRoundedBookmark01,
                   color: post.isSaved
                       ? AppColors.saved
                       : AppColors.mutedForeground,

@@ -294,7 +294,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             const SizedBox(height: 24),
 
             if (me.role == 'admin') ...[
-              _SectionHeader(title: 'Administrative Tools'),
+              const _SectionHeader(title: 'Administrative Tools'),
               _SettingsTile(
                 icon: HugeIcons.strokeRoundedSettings02,
                 label: 'User Management',
@@ -303,7 +303,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               const SizedBox(height: 24),
             ],
 
-            _SectionHeader(title: 'Account'),
+            const _SectionHeader(title: 'Account'),
             _SettingsTile(
               icon: HugeIcons.strokeRoundedEdit01,
               label: 'Edit profile',
@@ -317,7 +317,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
             const SizedBox(height: 24),
 
-            _SectionHeader(title: 'Security & Privacy'),
+            const _SectionHeader(title: 'Security & Privacy'),
             _SettingsTile(
               icon: HugeIcons.strokeRoundedLockPassword,
               label: 'Two-Factor Auth',
@@ -334,7 +334,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
             const SizedBox(height: 24),
 
-            _SectionHeader(title: 'Diagnostics & System Tools'),
+            const _SectionHeader(title: 'Diagnostics & System Tools'),
             _SettingsTile(
               icon: HugeIcons.strokeRoundedSettings01,
               label: 'Test API Latency (Ping)',
@@ -414,7 +414,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
             const SizedBox(height: 24),
 
-            _SectionHeader(title: 'App Settings'),
+            const _SectionHeader(title: 'App Settings'),
             _SettingsTile(
               icon: HugeIcons.strokeRoundedPaintBoard,
               label: 'Dark Mode',
@@ -459,7 +459,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
             const SizedBox(height: 24),
 
-            _SectionHeader(title: 'Support & About'),
+            const _SectionHeader(title: 'Support & About'),
             _SettingsTile(
               icon: HugeIcons.strokeRoundedHelpCircle,
               label: 'Help & Support',

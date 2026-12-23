@@ -61,17 +61,17 @@ class NotificationsScreen extends ConsumerWidget {
       ),
       data: (page) {
         if (page.items.isEmpty) {
-          return Center(
+          return const Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              children: const [
-                const HugeIcon(
+              children: [
+                HugeIcon(
                   icon: HugeIcons.strokeRoundedNotification01,
                   size: 52,
                   color: AppColors.mutedForeground,
                 ),
-                const SizedBox(height: 16),
-                const Text(
+                SizedBox(height: 16),
+                Text(
                   'No notifications yet',
                   style: TextStyle(
                     fontSize: 17,
@@ -79,8 +79,8 @@ class NotificationsScreen extends ConsumerWidget {
                     color: AppColors.foreground,
                   ),
                 ),
-                const SizedBox(height: 6),
-                const Text(
+                SizedBox(height: 6),
+                Text(
                   'When people like or comment on your posts,\nyou\'ll see it here.',
                   style: TextStyle(
                     fontSize: 14,
