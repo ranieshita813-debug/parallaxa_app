@@ -53,7 +53,9 @@ jobs:
 
       - name: Build APK
         working-directory: artifacts/social-flutter-app
-        run: flutter build apk --release
+        run: flutter build apk --release --dart-define=API_BASE_URL=${{ secrets.API_BASE_URL }}
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
