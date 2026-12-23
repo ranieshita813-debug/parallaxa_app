@@ -46,4 +46,14 @@ class NotificationRepository {
   Future<void> deleteNotification(String notificationId) async {
     await _dio.delete('notifications/$notificationId');
   }
+
+  /// Blur face in a notification photo — v2: POST /api/v2/notifications/{id}/blur
+  Future<void> blurFace(String notificationId) async {
+    await _dio.post('notifications/$notificationId/blur');
+  }
+
+  /// Delete photo from a notification — v2: POST /api/v2/notifications/{id}/delete-photo
+  Future<void> deletePhoto(String notificationId) async {
+    await _dio.post('notifications/$notificationId/delete-photo');
+  }
 }

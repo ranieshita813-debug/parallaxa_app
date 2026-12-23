@@ -609,8 +609,8 @@ class _PostsList extends StatelessWidget {
       ),
       data: (page) {
         final posts = mediaOnly
-            ? page.posts.where((p) => p.imageUrl != null).toList()
-            : page.posts;
+            ? page.items.where((p) => p.imageUrl != null).toList()
+            : page.items;
 
         if (posts.isEmpty) {
           return _EmptyTab(

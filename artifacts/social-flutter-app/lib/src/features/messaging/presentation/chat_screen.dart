@@ -171,7 +171,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           Expanded(
             child: messagesAsync.when(
               data: (page) {
-                final allMessages = [...page.messages, ..._localMessages];
+                final allMessages = [...page.items, ..._localMessages];
                 if (allMessages.isNotEmpty) _scrollToBottom();
                 return allMessages.isEmpty
                     ? const Center(

@@ -60,7 +60,7 @@ class NotificationsScreen extends ConsumerWidget {
         ),
       ),
       data: (page) {
-        if (page.notifications.isEmpty) {
+        if (page.items.isEmpty) {
           return Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -100,9 +100,9 @@ class NotificationsScreen extends ConsumerWidget {
             ref.invalidate(notificationsProvider);
           },
           child: ListView.builder(
-            itemCount: page.notifications.length,
+            itemCount: page.items.length,
             itemBuilder: (context, i) {
-              final n = page.notifications[i];
+              final n = page.items[i];
               return _NotificationRow(
                 notification: n,
                 actionText: _actionText(n.type),

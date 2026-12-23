@@ -139,7 +139,7 @@ class _ExploreGrid extends ConsumerWidget {
     final exploreAsync = ref.watch(explorePostsProvider);
 
     return exploreAsync.when(
-      data: (page) => page.posts.isEmpty
+      data: (page) => page.items.isEmpty
           ? const Center(
               child: Text(
                 'Nothing to explore yet',
@@ -156,9 +156,9 @@ class _ExploreGrid extends ConsumerWidget {
                   crossAxisSpacing: 1,
                   mainAxisSpacing: 1,
                 ),
-                itemCount: page.posts.length,
+                itemCount: page.items.length,
                 itemBuilder: (context, index) {
-                  final post = page.posts[index];
+                  final post = page.items[index];
                   return post.imageUrl != null
                       ? CachedNetworkImage(
                           imageUrl: post.imageUrl!,

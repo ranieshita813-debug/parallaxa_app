@@ -104,7 +104,7 @@ final dioProvider = Provider<Dio>((ref) {
         try {
           final data = response.data;
           if (data is Map<String, dynamic> && data.containsKey('success')) {
-            final envelope = ApiEnvelope.fromJson<Map<String, dynamic>>(
+            final envelope = ApiEnvelope.fromJson(
               data,
               (v) => v as Map<String, dynamic>,
             );
@@ -129,7 +129,16 @@ final dioProvider = Provider<Dio>((ref) {
             }
 
             // Success envelope — unwrap the inner data
-            response = response.copyWith(data: envelope.data);
+            response = Response(
+              requestOptions: response.requestOptions,
+              statusCode: response.statusCode,
+              statusMessage: response.statusMessage,
+              data: envelope.data,
+              extra: response.extra,
+              headers: response.headers,
+              isRedirect: response.isRedirect,
+              persisted: response.persisted,
+            );
           }
         } catch (e) {
           // If unwrapping fails, pass through the raw response

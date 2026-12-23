@@ -210,7 +210,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                   // Replies
                   repliesAsync.when(
                     data: (page) {
-                      final tree = _buildCommentTree(page.posts);
+                      final tree = _buildCommentTree(page.items);
                       return Column(
                         children: tree
                             .map(
