@@ -492,21 +492,21 @@ class _ParentPostView extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               IconButton(
-                icon: HugeIcon(
+                icon: const HugeIcon(
                   icon: HugeIcons.strokeRoundedAiChat01,
                   color: AppColors.mutedForeground,
                 ),
                 onPressed: onReply,
               ),
               IconButton(
-                icon: HugeIcon(
+                icon: const HugeIcon(
                   icon: HugeIcons.strokeRoundedArrowUp01,
                   color: AppColors.mutedForeground,
                 ),
                 onPressed: () {},
               ),
               IconButton(
-                icon: HugeIcon(
+                icon: const HugeIcon(
                   icon: post.isLiked
                       ? HugeIcons.strokeRoundedFavourite
                       : HugeIcons.strokeRoundedFavourite,
@@ -517,7 +517,7 @@ class _ParentPostView extends StatelessWidget {
                 onPressed: () {},
               ),
               IconButton(
-                icon: HugeIcon(
+                icon: const HugeIcon(
                   icon: post.isSaved
                       ? HugeIcons.strokeRoundedBookmark01
                       : HugeIcons.strokeRoundedBookmark01,
@@ -528,7 +528,7 @@ class _ParentPostView extends StatelessWidget {
                 onPressed: () {},
               ),
               IconButton(
-                icon: HugeIcon(
+                icon: const HugeIcon(
                   icon: HugeIcons.strokeRoundedShare01,
                   color: AppColors.mutedForeground,
                 ),

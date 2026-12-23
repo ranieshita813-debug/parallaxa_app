@@ -64,7 +64,7 @@ class NotificationsScreen extends ConsumerWidget {
           return Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              children: [
+              children: const [
                 const HugeIcon(
                   icon: HugeIcons.strokeRoundedNotification01,
                   size: 52,

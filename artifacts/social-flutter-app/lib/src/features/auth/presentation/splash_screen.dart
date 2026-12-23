@@ -113,7 +113,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        SizedBox(
+                        const SizedBox(
                           height: 180,
                           width: 180,
                           child: RiveAnimation.asset(

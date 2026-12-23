@@ -102,7 +102,7 @@ class DashedCirclePainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
 
-    final int dashCount = 12;
+    const int dashCount = 12;
     final double dashArc =
         (2 * math.pi - (dashCount * gap * math.pi / 180)) / dashCount;
     final double gapArc = gap * math.pi / 180;

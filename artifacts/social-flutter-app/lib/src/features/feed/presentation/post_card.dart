@@ -500,7 +500,7 @@ class _LikeAction extends StatelessWidget {
               width: 28,
               height: 28,
               child: isLiked
-                  ? RiveAnimation.asset(
+                  ? const RiveAnimation.asset(
                       'assets/rive/emoji.riv',
                       animations: ['look_up'],
                     )
