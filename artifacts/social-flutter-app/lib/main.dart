@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
@@ -14,12 +15,47 @@ import 'src/core/theme_provider.dart';
 import 'src/core/localization_provider.dart';
 
 final scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
+final crashLogNotifier = ValueNotifier<String?>(null);
+
+void _recordCrash(Object error, StackTrace? stack) {
+  final entry = '$error\n\n${stack ?? StackTrace.current}';
+  final prev = crashLogNotifier.value;
+  crashLogNotifier.value = prev == null ? entry : '$prev\n\n---\n\n$entry';
+}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    _recordCrash(details.exception, details.stack);
+  };
+
+  PlatformDispatcher.instance.onError = (error, stack) {
+    _recordCrash(error, stack);
+    return true;
+  };
+
+  ErrorWidget.builder = (details) {
+    return Material(
+      color: const Color(0xFF1A0000),
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: SelectableText(
+            'Widget Error:\n${details.exceptionAsString()}\n\n${details.stack ?? ''}',
+            style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+          ),
+        ),
+      ),
+    );
+  };
+
   try {
     MobileAds.instance.initialize();
-  } catch (_) {}
+  } catch (e, st) {
+    _recordCrash(e, st);
+  }
 
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
@@ -58,7 +94,71 @@ class MainApp extends ConsumerWidget {
       themeMode: themeMode,
       locale: locale,
       builder: (context, child) {
-        return OTAUpdateListener(child: ProcessingOverlay(child: child!));
+        return ValueListenableBuilder<String?>(
+          valueListenable: crashLogNotifier,
+          builder: (context, crashLog, _) {
+            return Stack(
+              children: [
+                OTAUpdateListener(child: ProcessingOverlay(child: child!)),
+                if (crashLog != null)
+                  Positioned.fill(
+                    child: Material(
+                      color: const Color(0xEE1A0000),
+                      child: SafeArea(
+                        child: Column(
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Row(
+                                children: [
+                                  const Expanded(
+                                    child: Text(
+                                      'App Error Captured',
+                                      style: TextStyle(
+                                        color: Colors.redAccent,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: () {
+                                      Clipboard.setData(
+                                        ClipboardData(text: crashLog),
+                                      );
+                                    },
+                                    child: const Text('Copy'),
+                                  ),
+                                  TextButton(
+                                    onPressed: () =>
+                                        crashLogNotifier.value = null,
+                                    child: const Text('Dismiss'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Expanded(
+                              child: SingleChildScrollView(
+                                padding: const EdgeInsets.all(12),
+                                child: SelectableText(
+                                  crashLog,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontFamily: 'monospace',
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        );
       },
       theme: _buildTheme(Brightness.light, locale: locale),
       darkTheme: _buildTheme(Brightness.dark, locale: locale),
