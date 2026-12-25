@@ -1,0 +1,8 @@
+-keep class androidx.work.** { *; }
+-keep class * extends androidx.work.Worker
+-keep class * extends androidx.work.ListenableWorker
+-keep class * extends androidx.work.InputMerger
+-keep class androidx.room.** { *; }
+-keep class * extends androidx.room.RoomDatabase
+-keep class androidx.startup.** { *; }
+-keep class * extends androidx.startup.Initializer
