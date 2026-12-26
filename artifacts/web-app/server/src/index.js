@@ -405,26 +405,166 @@ app.post('/api/notifications/read-all', authMiddleware, (req, res) => {
   res.json({ success: true });
 });
 
-// Admin
+// Admin & Control System
+const logAudit = (actorId, action, target, details) => {
+  db.auditLogs.unshift({
+    id: `aud-${uuid().slice(0, 8)}`,
+    actorId,
+    action,
+    target,
+    details,
+    createdAt: new Date().toISOString(),
+  });
+};
+
 app.get('/api/admin/stats', authMiddleware, (req, res) => {
+  const mem = process.memoryUsage();
   res.json({
     totalUsers: db.users.length,
     totalPosts: db.posts.length,
     totalComments: db.comments.length,
+    totalMessages: db.messages.length,
+    totalStories: db.stories.length,
     activeUsers: db.users.filter((u) => u.isOnline).length,
     verifiedUsers: db.users.filter((u) => u.isVerified).length,
+    bannedUsers: db.users.filter((u) => u.status === 'banned' || u.status === 'suspended').length,
+    pendingReports: db.reports.filter((r) => r.status === 'pending').length,
+    totalReports: db.reports.length,
+    uptimeSeconds: Math.floor(process.uptime()),
+    memoryUsageMb: Math.round(mem.rss / 1024 / 1024),
+  });
+});
+
+app.get('/api/admin/health', authMiddleware, (req, res) => {
+  const mem = process.memoryUsage();
+  res.json({
+    status: db.systemSettings.maintenanceMode ? 'maintenance' : 'healthy',
+    uptimeSeconds: Math.floor(process.uptime()),
+    memoryUsageMb: Math.round(mem.rss / 1024 / 1024),
+    services: [
+      { name: 'Express Web API', status: 'operational', latencyMs: 12, region: 'us-west-1' },
+      { name: 'In-Memory / Postgres Store', status: 'operational', latencyMs: 4, region: 'us-west-1' },
+      { name: 'ML-LLM Ranking Engine', status: db.featureFlags.find((f) => f.key === 'ai_feed_ranking')?.enabled ? 'operational' : 'standby', latencyMs: 48, region: 'us-west-1' },
+      { name: 'Media Upload Storage', status: db.featureFlags.find((f) => f.key === 'media_uploads')?.enabled ? 'operational' : 'disabled', latencyMs: 19, region: 'us-west-1' },
+      { name: 'Notification Dispatcher', status: 'operational', latencyMs: 9, region: 'us-west-1' },
+    ],
   });
 });
 
 app.get('/api/admin/users', authMiddleware, (req, res) => {
-  res.json(db.users.map((u) => sanitizeUser(u, req.userId)));
+  res.json(
+    db.users.map((u) => ({
+      ...sanitizeUser(u, req.userId),
+      status: u.status || 'active',
+      role: u.role || (u.isAdmin ? 'admin' : 'user'),
+    }))
+  );
 });
 
 app.post('/api/admin/users/:id/verify', authMiddleware, (req, res) => {
   const user = db.users.find((u) => u.id === req.params.id);
   if (!user) return res.status(404).json({ error: 'User not found' });
   user.isVerified = !user.isVerified;
-  res.json(sanitizeUser(user, req.userId));
+  logAudit(req.userId, user.isVerified ? 'USER_VERIFIED' : 'USER_UNVERIFIED', `@${user.username}`, `${user.isVerified ? 'Granted' : 'Revoked'} verified badge`);
+  res.json({
+    ...sanitizeUser(user, req.userId),
+    status: user.status || 'active',
+    role: user.role || (user.isAdmin ? 'admin' : 'user'),
+  });
+});
+
+app.post('/api/admin/users/:id/ban', authMiddleware, (req, res) => {
+  const user = db.users.find((u) => u.id === req.params.id);
+  if (!user) return res.status(404).json({ error: 'User not found' });
+  const nextStatus = req.body?.status || (user.status === 'banned' ? 'active' : 'banned');
+  user.status = nextStatus;
+  logAudit(req.userId, `USER_${nextStatus.toUpperCase()}`, `@${user.username}`, `Account status set to ${nextStatus}`);
+  res.json({
+    ...sanitizeUser(user, req.userId),
+    status: user.status,
+    role: user.role || (user.isAdmin ? 'admin' : 'user'),
+  });
+});
+
+app.post('/api/admin/users/:id/role', authMiddleware, (req, res) => {
+  const user = db.users.find((u) => u.id === req.params.id);
+  if (!user) return res.status(404).json({ error: 'User not found' });
+  const { role } = req.body;
+  if (!['user', 'moderator', 'admin'].includes(role)) {
+    return res.status(400).json({ error: 'Invalid role' });
+  }
+  user.role = role;
+  user.isAdmin = role === 'admin';
+  logAudit(req.userId, 'ROLE_UPDATED', `@${user.username}`, `Role changed to ${role}`);
+  res.json({
+    ...sanitizeUser(user, req.userId),
+    status: user.status || 'active',
+    role: user.role,
+  });
+});
+
+app.get('/api/admin/posts', authMiddleware, (req, res) => {
+  res.json(db.posts.map((p) => enrichPost(p, req.userId)));
+});
+
+app.delete('/api/admin/posts/:id', authMiddleware, (req, res) => {
+  const idx = db.posts.findIndex((p) => p.id === req.params.id);
+  if (idx === -1) return res.status(404).json({ error: 'Post not found' });
+  const [removed] = db.posts.splice(idx, 1);
+  logAudit(req.userId, 'POST_REMOVED', removed.id, `Removed post by author ${removed.authorId}`);
+  res.json({ success: true, id: removed.id });
+});
+
+app.get('/api/admin/reports', authMiddleware, (req, res) => {
+  const enriched = db.reports.map((r) => ({
+    ...r,
+    reporter: sanitizeUser(db.users.find((u) => u.id === r.reporterId), req.userId),
+  }));
+  res.json(enriched);
+});
+
+app.post('/api/admin/reports/:id/resolve', authMiddleware, (req, res) => {
+  const report = db.reports.find((r) => r.id === req.params.id);
+  if (!report) return res.status(404).json({ error: 'Report not found' });
+  const { status = 'resolved', resolutionNote = '' } = req.body || {};
+  report.status = status;
+  report.resolvedBy = req.userId;
+  report.resolutionNote = resolutionNote;
+  logAudit(req.userId, `REPORT_${status.toUpperCase()}`, report.id, resolutionNote || `Marked report as ${status}`);
+  res.json({
+    ...report,
+    reporter: sanitizeUser(db.users.find((u) => u.id === report.reporterId), req.userId),
+  });
+});
+
+app.get('/api/admin/flags', authMiddleware, (req, res) => {
+  res.json(db.featureFlags);
+});
+
+app.post('/api/admin/flags/:key', authMiddleware, (req, res) => {
+  const flag = db.featureFlags.find((f) => f.key === req.params.key);
+  if (!flag) return res.status(404).json({ error: 'Feature flag not found' });
+  flag.enabled = !flag.enabled;
+  logAudit(req.userId, 'FLAG_UPDATED', flag.key, `${flag.enabled ? 'Enabled' : 'Disabled'} ${flag.label}`);
+  res.json(flag);
+});
+
+app.get('/api/admin/settings', authMiddleware, (req, res) => {
+  res.json(db.systemSettings);
+});
+
+app.put('/api/admin/settings', authMiddleware, (req, res) => {
+  Object.assign(db.systemSettings, req.body || {});
+  logAudit(req.userId, 'SETTINGS_UPDATED', 'systemSettings', 'Updated platform configuration');
+  res.json(db.systemSettings);
+});
+
+app.get('/api/admin/audit-logs', authMiddleware, (req, res) => {
+  const enriched = db.auditLogs.map((log) => ({
+    ...log,
+    actor: sanitizeUser(db.users.find((u) => u.id === log.actorId), req.userId),
+  }));
+  res.json(enriched);
 });
 
 app.listen(PORT, () => {

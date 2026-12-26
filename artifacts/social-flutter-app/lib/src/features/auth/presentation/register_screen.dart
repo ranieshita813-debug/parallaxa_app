@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:go_router/go_router.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
 import '../data/auth_repository.dart';
 import '../data/auth_provider.dart';
@@ -519,7 +518,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final l10n = ref.watch(l10nProvider);
     final theme = Theme.of(context);
     final isLastStep = _step == _totalSteps - 1;
-    final screenWidth = MediaQuery.of(context).size.width;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
