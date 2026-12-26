@@ -11,7 +11,12 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.NoSuchElementException;
 
-@RestControllerAdvice
+/**
+ * Legacy exception handler — retained for reference but not registered as a
+ * Spring bean to avoid a conflicting bean definition with
+ * {@link com.parallaxa.api.exception.GlobalExceptionHandler}, which is the
+ * authoritative @RestControllerAdvice for the API.
+ */
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(AccessDeniedException.class)
