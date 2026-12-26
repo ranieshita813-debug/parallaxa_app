@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
-@RestController
 @RequestMapping("/api/search")
 @RequiredArgsConstructor
 public class SearchController {

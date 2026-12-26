@@ -11,7 +11,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Map;
 
-@RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
 public class UploadController {
