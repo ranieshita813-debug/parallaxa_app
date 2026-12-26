@@ -1,22 +1,27 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:intl/intl.dart';
 import '../../auth/data/auth_repository.dart';
 import '../data/post_repository.dart';
 import '../domain/post.dart';
 import '../../../core/app_colors.dart';
 import '../../profile/presentation/widgets/user_avatar.dart';
-import 'package:intl/intl.dart';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const double parentAvatarSize = 38;
 const double replyAvatarSize = 28;
-const double gutterWidth = parentAvatarSize;
-const double gutterGap = 10;
-const double curveSvgHeight = 32;
-const double replyRowTopPad = curveSvgHeight - (replyAvatarSize / 2); // 18
+const double threadPadding = 14;
+const double replyIndent = 40;
+const double avatarGap = 10;
+const double connectorRadius = 10;
+const double arrowLength = 6;
+const double arrowHalfHeight = 4;
+const double connectorStrokeWidth = 1.5;
 
 class PostDetailScreen extends ConsumerStatefulWidget {
   final String postId;
@@ -46,12 +51,12 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
   Future<void> _translatePost(String content) async {
     if (_isTranslating) return;
     setState(() => _isTranslating = true);
-    // Simulate translation with a delay
+    // Simulated translation
     await Future.delayed(const Duration(seconds: 1));
     if (mounted) {
       setState(() {
         _translatedContent =
-            "This is a simulated translation of the post: $content";
+            'This is a simulated translation of the post: $content';
         _isTranslating = false;
       });
     }
@@ -63,9 +68,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
 
     setState(() => _isSubmitting = true);
     try {
-      await ref
-          .read(postRepositoryProvider)
-          .createPost(
+      await ref.read(postRepositoryProvider).createPost(
             content: content,
             parentPostId: _replyTargetId ?? widget.postId,
           );
@@ -78,9 +81,9 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       ref.invalidate(postDetailProvider(widget.postId));
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Failed to post comment')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Failed to post comment')),
+        );
       }
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
@@ -93,6 +96,13 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       _replyTargetUsername = username;
     });
     _focusNode.requestFocus();
+  }
+
+  void _cancelReply() {
+    setState(() {
+      _replyTargetId = null;
+      _replyTargetUsername = null;
+    });
   }
 
   String _formatFullDate(DateTime dt) {
@@ -133,12 +143,11 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
               },
               child: ListView(
                 children: [
-                  // Parent Post
                   postAsync.when(
                     data: (post) => _ParentPostView(
                       post: post,
                       onReply: () => _onReply(post.id, post.author.username),
-                      onTranslate: () => _translatePost(post.content ?? ""),
+                      onTranslate: () => _translatePost(post.content ?? ''),
                       isTranslating: _isTranslating,
                       translatedContent: _translatedContent,
                       formatDate: _formatFullDate,
@@ -153,7 +162,6 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                     error: (e, _) => Center(child: Text('Error: $e')),
                   ),
 
-                  // Replying to banner
                   if (_replyTargetUsername != null)
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -190,15 +198,12 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                             ),
                           ),
                           GestureDetector(
-                            onTap: () => setState(() {
-                              _replyTargetId = null;
-                              _replyTargetUsername = null;
-                            }),
+                            onTap: _cancelReply,
                             child: const Text(
                               'Cancel',
                               style: TextStyle(
                                 fontSize: 13,
-                                fontWeight: FontWeight.bold,
+                                fontWeight: FontWeight.w500,
                                 color: AppColors.primary,
                               ),
                             ),
@@ -207,7 +212,6 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                       ),
                     ),
 
-                  // Replies
                   repliesAsync.when(
                     data: (page) {
                       final tree = _buildCommentTree(page.items);
@@ -254,11 +258,11 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     final sorted = [...flat]
       ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
-    for (var p in sorted) {
+    for (final p in sorted) {
       map[p.id] = _CommentNode(p);
     }
 
-    for (var p in sorted) {
+    for (final p in sorted) {
       final node = map[p.id]!;
       if (p.parentPostId != null &&
           p.parentPostId != widget.postId &&
@@ -278,7 +282,7 @@ class _CommentNode {
   _CommentNode(this.post);
 }
 
-// ── Parent Post View ───────────────────────────────────────────────────────────
+// ── Parent Post View ──────────────────────────────────────────────────────────
 
 class _ParentPostView extends StatelessWidget {
   final Post post;
@@ -304,7 +308,6 @@ class _ParentPostView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Author Row
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
           child: Row(
@@ -326,7 +329,7 @@ class _ParentPostView extends StatelessWidget {
                             child: Text(
                               post.author.displayName,
                               style: const TextStyle(
-                                fontWeight: FontWeight.bold,
+                                fontWeight: FontWeight.w500,
                                 fontSize: 15,
                               ),
                               overflow: TextOverflow.ellipsis,
@@ -362,7 +365,6 @@ class _ParentPostView extends StatelessWidget {
           ),
         ),
 
-        // Content
         if (post.content != null && post.content!.isNotEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -399,10 +401,10 @@ class _ParentPostView extends StatelessWidget {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        isTranslating ? 'Translating...' : 'Translate Post',
+                        isTranslating ? 'Translating...' : 'Translate post',
                         style: const TextStyle(
                           fontSize: 13,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w500,
                           color: AppColors.primary,
                         ),
                       ),
@@ -413,7 +415,6 @@ class _ParentPostView extends StatelessWidget {
             ),
           ),
 
-        // Image
         if (post.imageUrl != null)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -430,14 +431,12 @@ class _ParentPostView extends StatelessWidget {
             ),
           ),
 
-        // Nested original post if Quote Repost
         if (post.repostOf != null)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: _NestedOriginalPost(post: post.repostOf!),
           ),
 
-        // Timestamp
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Text(
@@ -451,7 +450,6 @@ class _ParentPostView extends StatelessWidget {
 
         const Divider(height: 1),
 
-        // Stats
         if (post.likesCount > 0 || post.repliesCount > 0)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -460,7 +458,7 @@ class _ParentPostView extends StatelessWidget {
                 if (post.repliesCount > 0) ...[
                   Text(
                     fmtCount(post.repliesCount),
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    style: const TextStyle(fontWeight: FontWeight.w500),
                   ),
                   const Text(
                     ' Replies',
@@ -471,7 +469,7 @@ class _ParentPostView extends StatelessWidget {
                 if (post.likesCount > 0) ...[
                   Text(
                     fmtCount(post.likesCount),
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    style: const TextStyle(fontWeight: FontWeight.w500),
                   ),
                   Text(
                     post.likesCount == 1 ? ' Like' : ' Likes',
@@ -485,7 +483,6 @@ class _ParentPostView extends StatelessWidget {
         if (post.likesCount > 0 || post.repliesCount > 0)
           const Divider(height: 1),
 
-        // Actions
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Row(
@@ -565,7 +562,7 @@ class _NestedOriginalPost extends StatelessWidget {
                 child: Text(
                   post.author.displayName,
                   style: const TextStyle(
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w500,
                     fontSize: 13,
                   ),
                   overflow: TextOverflow.ellipsis,
@@ -609,17 +606,21 @@ class _NestedOriginalPost extends StatelessWidget {
   }
 }
 
-// ── Comment Item ───────────────────────────────────────────────────────────────
+// ── Comment Item ──────────────────────────────────────────────────────────────
 
 class _CommentItem extends StatefulWidget {
   final _CommentNode comment;
-  final Function(String, String) onReply;
+  final void Function(String commentId, String username) onReply;
   final int depth;
+
+  /// Center x of the parent avatar. Null for top-level comments.
+  final double? parentX;
 
   const _CommentItem({
     required this.comment,
     required this.onReply,
     required this.depth,
+    this.parentX,
   });
 
   @override
@@ -627,195 +628,186 @@ class _CommentItem extends StatefulWidget {
 }
 
 class _CommentItemState extends State<_CommentItem> {
-  bool _isExpanded = false;
+  bool _showAll = false;
+
+  bool get _isReply => widget.depth > 0;
+  double get _avatarSize => _isReply ? replyAvatarSize : parentAvatarSize;
+  double get _topPad => _isReply ? 12 : 14;
+  double get _left => threadPadding + widget.depth * replyIndent;
+  double get _centerX => _left + _avatarSize / 2;
+  double get _centerY => _topPad + _avatarSize / 2;
 
   @override
   Widget build(BuildContext context) {
     final post = widget.comment.post;
-    final hasReplies = widget.comment.replies.isNotEmpty;
-    final avatarSize = widget.depth > 0 ? replyAvatarSize : parentAvatarSize;
+    final replies = widget.comment.replies;
+    final visible = _showAll ? replies : replies.take(1).toList();
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            14,
-            widget.depth > 0 ? replyRowTopPad : 12,
-            14,
-            0,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Gutter
-              SizedBox(
-                width: gutterWidth,
-                child: Column(
-                  children: [
-                    GestureDetector(
-                      onTap: () => context.push('/user/${post.author.id}'),
-                      child: UserAvatar(
-                        uri: post.author.avatarUrl,
-                        size: avatarSize,
-                      ),
-                    ),
-                    if (hasReplies && _isExpanded)
-                      Container(
-                        width: 2,
-                        height: 20, // Simple straight line
-                        margin: const EdgeInsets.only(top: 4),
-                        decoration: BoxDecoration(
-                          color: AppColors.border,
-                          borderRadius: BorderRadius.circular(1),
-                        ),
-                      ),
-                  ],
+        Stack(
+          children: [
+            // Curved connector from the parent avatar into this reply.
+            if (widget.parentX != null)
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: _ConnectorPainter(
+                    parentX: widget.parentX!,
+                    childLeft: _left,
+                    centerY: _centerY,
+                    color: AppColors.border,
+                  ),
                 ),
               ),
-              const SizedBox(width: gutterGap),
 
-              // Content
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    GestureDetector(
-                      onTap: () => context.push('/user/${post.author.id}'),
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              post.author.displayName,
-                              style: TextStyle(
-                                fontSize: widget.depth > 0 ? 13 : 14,
-                                fontWeight: FontWeight.bold,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (post.author.isVerified) ...[
-                            const SizedBox(width: 4),
-                            HugeIcon(
-                              icon: HugeIcons.strokeRoundedCheckmarkBadge01,
-                              size: widget.depth > 0 ? 12 : 14,
-                              color: AppColors.primary,
-                            ),
-                          ],
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              '@${post.author.username} · ${_timeAgo(post.createdAt)}',
-                              style: TextStyle(
-                                fontSize: widget.depth > 0 ? 12 : 13,
-                                color: AppColors.mutedForeground,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      post.content ?? '',
-                      style: TextStyle(fontSize: widget.depth > 0 ? 13 : 14),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        _CommentAction(
-                          icon: HugeIcon(
-                            icon: HugeIcons.strokeRoundedAiChat01,
-                            color: AppColors.mutedForeground,
-                            size: widget.depth > 0 ? 14 : 16,
-                          ),
-                          count: post.repliesCount,
-                          onTap: () =>
-                              widget.onReply(post.id, post.author.username),
-                          size: widget.depth > 0 ? 14 : 16,
-                        ),
-                        const SizedBox(width: 20),
-                        _CommentAction(
-                          icon: HugeIcon(
-                            icon: HugeIcons.strokeRoundedFavourite,
-                            size: widget.depth > 0 ? 14 : 16,
-                            color: post.isLiked
-                                ? Colors.red
-                                : AppColors.mutedForeground,
-                          ),
-                          count: post.likesCount,
-                          onTap: () {},
-                          size: widget.depth > 0 ? 14 : 16,
-                          color: post.isLiked ? Colors.red : null,
-                        ),
-                        const SizedBox(width: 20),
-                        _CommentAction(
-                          icon: HugeIcon(
-                            icon: HugeIcons.strokeRoundedShare01,
-                            color: AppColors.mutedForeground,
-                            size: widget.depth > 0 ? 14 : 16,
-                          ),
-                          count: 0,
-                          onTap: () {},
-                          size: widget.depth > 0 ? 14 : 16,
-                        ),
-                      ],
-                    ),
-                    if (hasReplies && !_isExpanded)
-                      GestureDetector(
-                        onTap: () => setState(() => _isExpanded = true),
-                        child: Padding(
-                          padding: const EdgeInsets.only(top: 10, bottom: 10),
-                          child: Text(
-                            widget.comment.replies.length > 1
-                                ? 'View ${widget.comment.replies.length} replies'
-                                : 'View reply',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
+            // Vertical rail from this avatar down through its replies.
+            if (visible.isNotEmpty)
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: _RailPainter(
+                    x: _centerX,
+                    fromY: _topPad + _avatarSize + 4,
+                    color: AppColors.border,
+                  ),
                 ),
               ),
-            ],
-          ),
+
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(_left, _topPad, 16, 0),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      GestureDetector(
+                        onTap: () => context.push('/user/${post.author.id}'),
+                        child: UserAvatar(
+                          uri: post.author.avatarUrl,
+                          size: _avatarSize,
+                        ),
+                      ),
+                      const SizedBox(width: avatarGap),
+                      Expanded(child: _buildBody(context, post)),
+                    ],
+                  ),
+                ),
+                for (final reply in visible)
+                  _CommentItem(
+                    comment: reply,
+                    onReply: widget.onReply,
+                    depth: widget.depth + 1,
+                    parentX: _centerX,
+                  ),
+              ],
+            ),
+          ],
         ),
 
-        // Nested Replies
-        if (_isExpanded && hasReplies)
-          Column(
-            children: widget.comment.replies.map((reply) {
-              return Stack(
-                children: [
-                  // Curved Line
-                  Positioned(
-                    left: 14,
-                    top: 0,
-                    child: SizedBox(
-                      width: gutterWidth,
-                      height: curveSvgHeight,
-                      child: CustomPaint(
-                        painter: _CurvePainter(color: AppColors.border),
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(left: gutterWidth + 4),
-                    child: _CommentItem(
-                      comment: reply,
-                      onReply: widget.onReply,
-                      depth: widget.depth + 1,
-                    ),
-                  ),
-                ],
-              );
-            }).toList(),
+        if (replies.length > 1)
+          Padding(
+            padding: EdgeInsets.only(
+              left: _left + _avatarSize + avatarGap,
+              top: 4,
+              bottom: 8,
+            ),
+            child: GestureDetector(
+              onTap: () => setState(() => _showAll = !_showAll),
+              child: Text(
+                _showAll ? 'See less' : 'See more',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.primary,
+                ),
+              ),
+            ),
           ),
-        if (!_isExpanded || !hasReplies) const Divider(height: 1),
+
+        if (_isReply) const SizedBox(height: 6),
+        if (!_isReply) const Divider(height: 1),
+      ],
+    );
+  }
+
+  Widget _buildBody(BuildContext context, Post post) {
+    final nameSize = _isReply ? 13.0 : 14.0;
+    final metaSize = _isReply ? 12.0 : 13.0;
+    final bodySize = _isReply ? 13.0 : 14.0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 4,
+          children: [
+            Text(
+              post.author.displayName,
+              style: TextStyle(
+                fontSize: nameSize,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            if (post.author.isVerified)
+              HugeIcon(
+                icon: HugeIcons.strokeRoundedCheckmarkBadge01,
+                size: _isReply ? 12 : 14,
+                color: AppColors.primary,
+              ),
+            Text(
+              '@${post.author.username} · ${_timeAgo(post.createdAt)}',
+              style: TextStyle(
+                fontSize: metaSize,
+                color: AppColors.mutedForeground,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          post.content ?? '',
+          style: TextStyle(fontSize: bodySize, height: 1.45),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            _CommentAction(
+              icon: HugeIcon(
+                icon: HugeIcons.strokeRoundedAiChat01,
+                color: AppColors.mutedForeground,
+                size: _isReply ? 14 : 16,
+              ),
+              count: post.repliesCount,
+              size: _isReply ? 14 : 16,
+              onTap: () => widget.onReply(post.id, post.author.username),
+            ),
+            const SizedBox(width: 20),
+            _CommentAction(
+              icon: HugeIcon(
+                icon: HugeIcons.strokeRoundedFavourite,
+                size: _isReply ? 14 : 16,
+                color: post.isLiked ? Colors.red : AppColors.mutedForeground,
+              ),
+              count: post.likesCount,
+              size: _isReply ? 14 : 16,
+              color: post.isLiked ? Colors.red : null,
+              onTap: () {},
+            ),
+            const SizedBox(width: 20),
+            _CommentAction(
+              icon: HugeIcon(
+                icon: HugeIcons.strokeRoundedShare01,
+                color: AppColors.mutedForeground,
+                size: _isReply ? 14 : 16,
+              ),
+              count: 0,
+              size: _isReply ? 14 : 16,
+              onTap: () {},
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -867,28 +859,83 @@ class _CommentAction extends StatelessWidget {
   }
 }
 
-class _CurvePainter extends CustomPainter {
+// ── Connector painters ────────────────────────────────────────────────────────
+
+/// Solid vertical rail from [fromY] down to the bottom of its box.
+class _RailPainter extends CustomPainter {
+  final double x;
+  final double fromY;
   final Color color;
-  _CurvePainter({required this.color});
+
+  const _RailPainter({
+    required this.x,
+    required this.fromY,
+    required this.color,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (fromY >= size.height) return;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = connectorStrokeWidth
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(Offset(x, fromY), Offset(x, size.height), paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _RailPainter old) =>
+      old.x != x || old.fromY != fromY || old.color != color;
+}
+
+/// Solid elbow from the parent rail into a reply, ending in an unfilled arrow.
+class _ConnectorPainter extends CustomPainter {
+  final double parentX;
+  final double childLeft;
+  final double centerY;
+  final Color color;
+
+  const _ConnectorPainter({
+    required this.parentX,
+    required this.childLeft,
+    required this.centerY,
+    required this.color,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.round;
+      ..strokeWidth = connectorStrokeWidth
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
 
-    final path = Path();
-    path.moveTo(size.width / 2, 0);
-    path.lineTo(size.width / 2, 18);
-    path.quadraticBezierTo(size.width / 2, 32, size.width, 32);
+    final tipX = childLeft - 3;
+    final baseX = tipX - arrowLength;
+    final r = math.min(connectorRadius, (baseX - parentX) / 2);
 
+    final path = Path()
+      ..moveTo(parentX, 0)
+      ..lineTo(parentX, centerY - r)
+      ..quadraticBezierTo(parentX, centerY, parentX + r, centerY)
+      ..lineTo(baseX, centerY);
     canvas.drawPath(path, paint);
+
+    final arrow = Path()
+      ..moveTo(baseX, centerY - arrowHalfHeight)
+      ..lineTo(tipX, centerY)
+      ..lineTo(baseX, centerY + arrowHalfHeight);
+    canvas.drawPath(arrow, paint);
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _ConnectorPainter old) =>
+      old.parentX != parentX ||
+      old.childLeft != childLeft ||
+      old.centerY != centerY ||
+      old.color != color;
 }
 
 // ── Comment Input ─────────────────────────────────────────────────────────────
