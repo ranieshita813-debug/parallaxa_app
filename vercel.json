@@ -1,27 +1,4 @@
 {
-  "version": 2,
-  "builds": [
-    {
-      "src": "artifacts/ml-llm-api/api/index.py",
-      "use": "@vercel/python"
-    }
-  ],
-  "routes": [
-    {
-      "src": "/api/v1/llm/(.*)",
-      "dest": "artifacts/ml-llm-api/api/index.py"
-    },
-    {
-      "src": "/api/v1/ml/(.*)",
-      "dest": "artifacts/ml-llm-api/api/index.py"
-    },
-    {
-      "src": "/ml-health",
-      "dest": "artifacts/ml-llm-api/api/index.py"
-    },
-    {
-      "src": "/(.*)",
-      "dest": "artifacts/ml-llm-api/api/index.py"
-    }
-  ]
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "container"
 }
