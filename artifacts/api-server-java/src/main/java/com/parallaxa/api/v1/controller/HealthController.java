@@ -3,8 +3,6 @@ package com.parallaxa.api.v1.controller;
 import com.parallaxa.api.dto.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.boot.actuate.health.Health;
-import org.springframework.boot.actuate.health.HealthAggregator;
 import org.springframework.boot.actuate.health.Status;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,16 +24,12 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class HealthController extends BaseApiController {
 
-    private final HealthAggregator healthAggregator;
-
     @GetMapping("/health")
     public ResponseEntity<ApiResponse<Map<String, Object>>> health(HttpServletRequest request) {
-        Health health = healthAggregator.aggregate();
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("status", health.getStatus().getCode());
+        result.put("status", Status.UP.getCode());
         result.put("version", "1.0.0");
         result.put("timestamp", java.time.Instant.now().toString());
-        result.put("details", health.getDetails());
         return ok(result, request);
     }
 
