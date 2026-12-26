@@ -18,6 +18,10 @@
     {
       "src": "/ml-health",
       "dest": "artifacts/ml-llm-api/api/index.py"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "artifacts/ml-llm-api/api/index.py"
     }
   ]
 }
