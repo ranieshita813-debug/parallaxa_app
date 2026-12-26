@@ -235,7 +235,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
         if (e is DioException) {
           final data = e.response?.data;
-          errorMessage = data?['message'] ?? data?['error'] ?? errorMessage;
+          if (data is Map) {
+            final raw = data['message'] ?? data['error'];
+            if (raw is String) {
+              errorMessage = raw;
+            } else if (raw is Map && raw['message'] is String) {
+              errorMessage = raw['message'] as String;
+            } else if (raw != null) {
+              errorMessage = raw.toString();
+            }
+          } else if (data is String && data.isNotEmpty) {
+            errorMessage = data;
+          }
 
           if (e.response?.statusCode == 409) {
             if (errorMessage.contains('Email')) {
