@@ -30,6 +30,10 @@ public abstract class BaseV2Controller {
         return ResponseEntity.ok(buildResponse(ApiResponse.ok(data), request));
     }
 
+    protected <T> ResponseEntity<ApiResponse<T>> ok(ApiResponse<T> response, HttpServletRequest request) {
+        return ResponseEntity.ok(buildResponse(response, request));
+    }
+
     protected <T> ResponseEntity<ApiResponse<T>> created(T data, HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(buildResponse(ApiResponse.created(data), request));
@@ -60,7 +64,7 @@ public abstract class BaseV2Controller {
                 .version(ApiVersionUtil.extractVersion(request))
                 .path(request.getRequestURI());
 
-        return ResponseEntity.status(HttpStatus.valueOf(errorCode.getHttpStatus()))
+        return ResponseEntity.status(errorCode.getHttpStatus())
                 .body(response);
     }
 

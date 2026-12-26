@@ -101,7 +101,11 @@ public class MessagingController extends BaseV2Controller {
         }
 
         var sent = messagingService.sendMessage(userDetails.getUsername(), conversationId, content, null);
-        return created(sent, request);
+        Map<String, Object> sentMap = new LinkedHashMap<>();
+        sentMap.put("messageId", sent.getId());
+        sentMap.put("conversationId", conversationId);
+        sentMap.put("content", content);
+        return created(sentMap, request);
     }
 
     @PostMapping("/start/{userId}")
@@ -120,7 +124,9 @@ public class MessagingController extends BaseV2Controller {
         }
 
         var result = messagingService.startConversation(userDetails.getUsername(), userId);
-        return ok(result, request);
+        Map<String, Object> convMap = new LinkedHashMap<>();
+        convMap.put("conversationId", result.getId());
+        return ok(convMap, request);
     }
 
 }

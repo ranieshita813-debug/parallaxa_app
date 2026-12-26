@@ -33,6 +33,10 @@ public abstract class BaseApiController {
         return ResponseEntity.ok(buildResponse(ApiResponse.ok(data), request));
     }
 
+    protected <T> ResponseEntity<ApiResponse<T>> ok(ApiResponse<T> response, HttpServletRequest request) {
+        return ResponseEntity.ok(buildResponse(response, request));
+    }
+
     /**
      * Wraps a created result in {@link ApiResponse} with HTTP 201.
      */
@@ -75,7 +79,7 @@ public abstract class BaseApiController {
                 .version(ApiVersionUtil.extractVersion(request))
                 .path(request.getRequestURI());
 
-        return ResponseEntity.status(HttpStatus.valueOf(errorCode.getHttpStatus()))
+        return ResponseEntity.status(errorCode.getHttpStatus())
                 .body(response);
     }
 

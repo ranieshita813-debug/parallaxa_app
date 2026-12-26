@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -90,7 +91,11 @@ public class MessagingController extends BaseApiController {
         }
 
         var sent = messagingService.sendMessage(userDetails.getUsername(), conversationId, content, null);
-        return created(sent, request);
+        Map<String, Object> sentMap = new LinkedHashMap<>();
+        sentMap.put("messageId", sent.getId());
+        sentMap.put("conversationId", conversationId);
+        sentMap.put("content", content);
+        return created(sentMap, request);
     }
 
     @PostMapping("/start/{userId}")
@@ -109,6 +114,8 @@ public class MessagingController extends BaseApiController {
         }
 
         var result = messagingService.startConversation(userDetails.getUsername(), userId);
-        return ok(result, request);
+        Map<String, Object> convMap = new LinkedHashMap<>();
+        convMap.put("conversationId", result.getId());
+        return ok(convMap, request);
     }
 }

@@ -8,6 +8,7 @@ import com.parallaxa.api.exception.ErrorCode;
 import com.parallaxa.api.service.PostService;
 import com.parallaxa.api.v2.dto.CursorPage;
 import com.parallaxa.api.v2.dto.V2PostDto;
+import com.parallaxa.api.v2.dto.V2UserDto;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -188,7 +189,7 @@ public class PostController extends BaseV2Controller {
     }
 
     private V2PostDto toV2(PostDto post, String viewerId) {
-        V2PostDto.Builder builder = V2PostDto.builder()
+        var builder = V2PostDto.builder()
                 .id(post.getId())
                 .content(post.getContent())
                 .imageUrl(post.getImageUrl())
