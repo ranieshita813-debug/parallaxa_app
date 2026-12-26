@@ -2,6 +2,7 @@ package com.parallaxa.api.exception;
 
 import com.parallaxa.api.dto.ApiResponse;
 import com.parallaxa.api.dto.ErrorDetail;
+import com.parallaxa.api.util.ApiVersionUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
