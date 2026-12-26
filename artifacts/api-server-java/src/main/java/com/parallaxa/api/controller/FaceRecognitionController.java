@@ -7,9 +7,12 @@ import com.parallaxa.api.repository.FaceProfileRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.List;
@@ -24,13 +27,26 @@ public class FaceRecognitionController {
 
     private final FaceProfileRepository repository;
     private final ObjectMapper objectMapper;
-    private final RestTemplate restTemplate = new RestTemplate();
+    private RestTemplate restTemplate;
 
     @Value("${ml.api.base-url:http://localhost:8001}")
     private String mlApiBaseUrl;
 
     @Value("${ml.api.key:}")
     private String mlApiKey;
+
+    public FaceRecognitionController(FaceProfileRepository repository, ObjectMapper objectMapper) {
+        this.repository = repository;
+        this.objectMapper = objectMapper;
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(5000);
+        factory.setReadTimeout(10000);
+        this.restTemplate = new RestTemplate(factory);
+    }
+
+    void setRestTemplate(RestTemplate restTemplate) {
+        this.restTemplate = restTemplate;
+    }
 
     private HttpHeaders mlHeaders() {
         HttpHeaders headers = new HttpHeaders();
@@ -41,11 +57,6 @@ public class FaceRecognitionController {
         return headers;
     }
 
-    public FaceRecognitionController(FaceProfileRepository repository, ObjectMapper objectMapper) {
-        this.repository = repository;
-        this.objectMapper = objectMapper;
-    }
-
     @PostMapping("/enroll")
     public ResponseEntity<?> enroll(@RequestBody Map<String, String> request) throws Exception {
         String userId = request.get("userId");
@@ -53,16 +64,27 @@ public class FaceRecognitionController {
         if (userId == null || userId.isBlank() || imageBase64 == null || imageBase64.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "userId and imageBase64 are required"));
         }
+        if (!SAFE_USER_ID.matcher(userId).matches()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Invalid userId format"));
+        }
 
-        @SuppressWarnings("unchecked")
-        Map<String, Object> detectResponse = restTemplate.postForObject(
-                mlApiBaseUrl + "/api/v1/ml/face/detect",
-                Map.of("image_base64", imageBase64),
-                Map.class
-        );
+        Map<String, Object> detectResponse;
+        try {
+            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(Map.of("image_base64", imageBase64), mlHeaders());
+            @SuppressWarnings("unchecked")
+            Map<String, Object> resp = restTemplate.postForObject(
+                    mlApiBaseUrl + "/api/v1/ml/face/detect",
+                    entity,
+                    Map.class
+            );
+            detectResponse = resp;
+        } catch (RestClientException ex) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("error", "ML face service unavailable", "detail", ex.getMessage()));
+        }
 
         if (detectResponse == null || !detectResponse.containsKey("embedding")) {
-            return ResponseEntity.internalServerError().body(Map.of("error", "Failed to extract face embedding"));
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of("error", "Failed to extract face embedding"));
         }
 
         FaceProfile profile = repository.findByUserId(userId).orElseGet(FaceProfile::new);
@@ -74,7 +96,7 @@ public class FaceRecognitionController {
                 "status", "enrolled",
                 "id", saved.getId(),
                 "userId", saved.getUserId(),
-                "embeddingDimensions", detectResponse.get("embedding_dimensions")
+                "embeddingDimensions", detectResponse.getOrDefault("embedding_dimensions", 0)
         ));
     }
 
@@ -85,20 +107,32 @@ public class FaceRecognitionController {
         if (userId == null || userId.isBlank() || imageBase64 == null || imageBase64.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "userId and imageBase64 are required"));
         }
+        if (!SAFE_USER_ID.matcher(userId).matches()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Invalid userId format"));
+        }
 
         FaceProfile stored = repository.findByUserId(userId).orElse(null);
         if (stored == null) {
             return ResponseEntity.notFound().build();
         }
 
-        @SuppressWarnings("unchecked")
-        Map<String, Object> detectResponse = restTemplate.postForObject(
-                mlApiBaseUrl + "/api/v1/ml/face/detect",
-                Map.of("image_base64", imageBase64),
-                Map.class
-        );
+        Map<String, Object> detectResponse;
+        try {
+            HttpEntity<Map<String, Object>> detectEntity = new HttpEntity<>(Map.of("image_base64", imageBase64), mlHeaders());
+            @SuppressWarnings("unchecked")
+            Map<String, Object> resp = restTemplate.postForObject(
+                    mlApiBaseUrl + "/api/v1/ml/face/detect",
+                    detectEntity,
+                    Map.class
+            );
+            detectResponse = resp;
+        } catch (RestClientException ex) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("error", "ML face service unavailable", "detail", ex.getMessage()));
+        }
+
         if (detectResponse == null || !detectResponse.containsKey("embedding")) {
-            return ResponseEntity.internalServerError().body(Map.of("error", "Failed to extract face embedding"));
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of("error", "Failed to extract face embedding"));
         }
 
         List<Double> storedEmbedding = objectMapper.readValue(
@@ -106,19 +140,30 @@ public class FaceRecognitionController {
                 new TypeReference<>() {}
         );
 
-        @SuppressWarnings("unchecked")
-        Map<String, Object> verifyResponse = restTemplate.postForObject(
-                mlApiBaseUrl + "/api/v1/ml/face/verify",
-                Map.of(
-                        "embedding_a", storedEmbedding,
-                        "embedding_b", detectResponse.get("embedding")
-                ),
-                Map.class
-        );
+        Map<String, Object> verifyResponse;
+        try {
+            HttpEntity<Map<String, Object>> verifyEntity = new HttpEntity<>(
+                    Map.of(
+                            "embedding_a", storedEmbedding,
+                            "embedding_b", detectResponse.get("embedding")
+                    ),
+                    mlHeaders()
+            );
+            @SuppressWarnings("unchecked")
+            Map<String, Object> resp = restTemplate.postForObject(
+                    mlApiBaseUrl + "/api/v1/ml/face/verify",
+                    verifyEntity,
+                    Map.class
+            );
+            verifyResponse = resp;
+        } catch (RestClientException ex) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("error", "ML face service unavailable", "detail", ex.getMessage()));
+        }
 
         return ResponseEntity.ok(Map.of(
                 "userId", userId,
-                "verification", verifyResponse
+                "verification", verifyResponse != null ? verifyResponse : Map.of()
         ));
     }
 }

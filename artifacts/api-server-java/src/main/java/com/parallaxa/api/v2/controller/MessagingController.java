@@ -1,6 +1,7 @@
 package com.parallaxa.api.v2.controller;
 
 import com.parallaxa.api.dto.ApiResponse;
+import com.parallaxa.api.dto.MessageDto;
 import com.parallaxa.api.exception.ApiException;
 import com.parallaxa.api.exception.ErrorCode;
 import com.parallaxa.api.service.MessagingService;
@@ -19,12 +20,6 @@ import java.util.Map;
 
 /**
  * v2 Messaging Controller — cursor-paginated conversations and messages.
- *
- * Endpoints:
- *   GET     /api/v2/messages/conversations
- *   GET     /api/v2/messages/{conversationId}
- *   POST    /api/v2/messages/{conversationId}
- *   POST    /api/v2/messages/start/{userId}
  */
 @Validated
 @RestController
@@ -46,14 +41,28 @@ public class MessagingController extends BaseV2Controller {
             throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
-        List<Map<String, Object>> conversations = messagingService.getConversations(userDetails.getUsername());
+        int safeSize = Math.max(1, Math.min(size, 100));
+        List<Map<String, Object>> all = messagingService.getConversations(userDetails.getUsername());
+        int startIdx = 0;
+        if (cursor != null && !cursor.isBlank()) {
+            for (int i = 0; i < all.size(); i++) {
+                if (cursor.equals(all.get(i).get("id"))) {
+                    startIdx = i + 1;
+                    break;
+                }
+            }
+        }
+        int endIdx = Math.min(startIdx + safeSize, all.size());
+        List<Map<String, Object>> items = all.subList(startIdx, endIdx);
+        boolean hasNext = endIdx < all.size();
+        String nextCursor = hasNext && !items.isEmpty() ? (String) items.get(items.size() - 1).get("id") : null;
 
         Map<String, Object> data = new LinkedHashMap<>();
-        data.put("items", conversations);
-        data.put("nextCursor", null);
-        data.put("size", size);
-        data.put("hasNext", false);
-        data.put("totalElements", (long) conversations.size());
+        data.put("items", items);
+        data.put("nextCursor", nextCursor);
+        data.put("size", safeSize);
+        data.put("hasNext", hasNext);
+        data.put("totalElements", (long) all.size());
 
         return ok(data, request);
     }
@@ -71,13 +80,14 @@ public class MessagingController extends BaseV2Controller {
             throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
-        Map<String, Object> result = messagingService.getMessages(userDetails.getUsername(), conversationId, cursor, size);
+        int safeSize = Math.max(1, Math.min(size, 100));
+        Map<String, Object> result = messagingService.getMessages(userDetails.getUsername(), conversationId, cursor, safeSize);
 
         Map<String, Object> data = new LinkedHashMap<>();
-        data.put("items", result.getOrDefault("messages", java.util.List.of()));
-        data.put("nextCursor", result.getOrDefault("nextCursor", null));
-        data.put("size", size);
-        data.put("hasNext", false);
+        data.put("items", result.getOrDefault("messages", List.of()));
+        data.put("nextCursor", result.get("nextCursor"));
+        data.put("size", safeSize);
+        data.put("hasNext", result.getOrDefault("hasNext", false));
         data.put("totalElements", result.getOrDefault("total", 0L));
 
         return ok(data, request);
@@ -85,7 +95,7 @@ public class MessagingController extends BaseV2Controller {
 
     @PostMapping("/{conversationId}")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> sendMessage(
+    public ResponseEntity<ApiResponse<MessageDto>> sendMessage(
             @AuthenticationPrincipal UserDetails userDetails,
             @PathVariable String conversationId,
             @RequestBody Map<String, String> body,
@@ -95,17 +105,10 @@ public class MessagingController extends BaseV2Controller {
             throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
-        String content = body.get("content");
-        if (content == null || content.isBlank()) {
-            throw new ApiException(ErrorCode.MISSING_REQUIRED_FIELD, "content");
-        }
-
-        var sent = messagingService.sendMessage(userDetails.getUsername(), conversationId, content, null);
-        Map<String, Object> sentMap = new LinkedHashMap<>();
-        sentMap.put("messageId", sent.getId());
-        sentMap.put("conversationId", conversationId);
-        sentMap.put("content", content);
-        return created(sentMap, request);
+        String content = body != null ? body.get("content") : null;
+        String mediaUrl = body != null ? body.get("mediaUrl") : null;
+        var sent = messagingService.sendMessage(userDetails.getUsername(), conversationId, content, mediaUrl);
+        return created(MessageDto.from(sent), request);
     }
 
     @PostMapping("/start/{userId}")
@@ -119,14 +122,21 @@ public class MessagingController extends BaseV2Controller {
             throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
-        if (userDetails.getUsername().equals(userId)) {
-            throw new ApiException(ErrorCode.CANNOT_FOLLOW_SELF);
-        }
-
         var result = messagingService.startConversation(userDetails.getUsername(), userId);
-        Map<String, Object> convMap = new LinkedHashMap<>();
-        convMap.put("conversationId", result.getId());
-        return ok(convMap, request);
+        return ok(messagingService.mapConversation(result, userDetails.getUsername()), request);
     }
 
+    @PutMapping("/{messageId}/read")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<MessageDto>> markAsRead(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable String messageId,
+            HttpServletRequest request) {
+
+        if (userDetails == null) {
+            throw new ApiException(ErrorCode.UNAUTHORIZED);
+        }
+
+        return ok(messagingService.markMessageAsRead(userDetails.getUsername(), messageId), request);
+    }
 }

@@ -1,6 +1,7 @@
 package com.parallaxa.api.controller;
 
-import com.parallaxa.api.entity.Story;
+import com.parallaxa.api.exception.ApiException;
+import com.parallaxa.api.exception.ErrorCode;
 import com.parallaxa.api.service.StoryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -20,6 +21,9 @@ public class StoryController {
 
     @GetMapping
     public ResponseEntity<List<Map<String, Object>>> getStories(@AuthenticationPrincipal UserDetails userDetails) {
+        if (userDetails == null) {
+            throw new ApiException(ErrorCode.UNAUTHORIZED);
+        }
         return ResponseEntity.ok(storyService.getStories(userDetails.getUsername()));
     }
 
@@ -30,13 +34,17 @@ public class StoryController {
     }
 
     @PostMapping
-    public ResponseEntity<Story> createStory(
+    public ResponseEntity<Map<String, Object>> createStory(
             @AuthenticationPrincipal UserDetails userDetails,
             @RequestBody Map<String, Object> body
     ) {
-        String mediaUrl = (String) body.get("mediaUrl");
-        String mediaType = (String) body.get("mediaType");
-        int duration = body.get("duration") != null ? ((Number) body.get("duration")).intValue() : 5;
+        if (userDetails == null) {
+            throw new ApiException(ErrorCode.UNAUTHORIZED);
+        }
+
+        String mediaUrl = body.get("mediaUrl") instanceof String s ? s : null;
+        String mediaType = body.get("mediaType") instanceof String s ? s : null;
+        int duration = body.get("duration") instanceof Number n ? n.intValue() : 5;
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(storyService.createStory(userDetails.getUsername(), mediaUrl, mediaType, duration));

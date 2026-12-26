@@ -174,12 +174,22 @@ public class PostService {
     @Transactional
     public PostDto createPost(String userId, CreatePostRequest request) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new com.parallaxa.api.exception.ApiException(
+                        com.parallaxa.api.exception.ErrorCode.USER_NOT_FOUND, userId));
+
+        boolean hasContent = request.getContent() != null && !request.getContent().isBlank();
+        boolean hasImage = request.getImageUrl() != null && !request.getImageUrl().isBlank();
+        boolean hasVideo = request.getVideoUrl() != null && !request.getVideoUrl().isBlank();
+        if (!hasContent && !hasImage && !hasVideo) {
+            throw new com.parallaxa.api.exception.ApiException(
+                    com.parallaxa.api.exception.ErrorCode.MISSING_REQUIRED_FIELD, "content");
+        }
 
         Post parentPost = null;
         if (request.getParentPostId() != null && !request.getParentPostId().trim().isEmpty()) {
             parentPost = postRepository.findById(request.getParentPostId())
-                    .orElseThrow(() -> new RuntimeException("Parent post not found"));
+                    .orElseThrow(() -> new com.parallaxa.api.exception.ApiException(
+                            com.parallaxa.api.exception.ErrorCode.POST_NOT_FOUND, request.getParentPostId()));
         }
 
         List<Hashtag> postHashtags = new ArrayList<>();
@@ -232,14 +242,19 @@ public class PostService {
 
     public PostDto getPost(String postId, String userId) {
         Post post = postRepository.findById(postId)
-                .orElseThrow(() -> new RuntimeException("Post not found"));
+                .orElseThrow(() -> new com.parallaxa.api.exception.ApiException(
+                        com.parallaxa.api.exception.ErrorCode.POST_NOT_FOUND, postId));
         return mapToDto(post, userId);
     }
 
     @Transactional
     public MapResponse likePost(String userId, String postId) {
-        User user = userRepository.findById(userId).orElseThrow();
-        Post post = postRepository.findById(postId).orElseThrow();
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new com.parallaxa.api.exception.ApiException(
+                        com.parallaxa.api.exception.ErrorCode.USER_NOT_FOUND, userId));
+        Post post = postRepository.findById(postId)
+                .orElseThrow(() -> new com.parallaxa.api.exception.ApiException(
+                        com.parallaxa.api.exception.ErrorCode.POST_NOT_FOUND, postId));
 
         if (likeRepository.existsByUserAndPost(user, post)) {
             return MapResponse.builder().put("message", "Already liked").build();
@@ -259,8 +274,12 @@ public class PostService {
 
     @Transactional
     public MapResponse unlikePost(String userId, String postId) {
-        User user = userRepository.findById(userId).orElseThrow();
-        Post post = postRepository.findById(postId).orElseThrow();
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new com.parallaxa.api.exception.ApiException(
+                        com.parallaxa.api.exception.ErrorCode.USER_NOT_FOUND, userId));
+        Post post = postRepository.findById(postId)
+                .orElseThrow(() -> new com.parallaxa.api.exception.ApiException(
+                        com.parallaxa.api.exception.ErrorCode.POST_NOT_FOUND, postId));
 
         likeRepository.findByUserAndPost(user, post).ifPresent(like -> {
             likeRepository.delete(like);
@@ -272,17 +291,52 @@ public class PostService {
     }
 
     @Transactional
+    public MapResponse savePost(String userId, String postId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new com.parallaxa.api.exception.ApiException(
+                        com.parallaxa.api.exception.ErrorCode.USER_NOT_FOUND, userId));
+        Post post = postRepository.findById(postId)
+                .orElseThrow(() -> new com.parallaxa.api.exception.ApiException(
+                        com.parallaxa.api.exception.ErrorCode.POST_NOT_FOUND, postId));
+
+        if (savedPostRepository.existsByUserAndPost(user, post)) {
+            return MapResponse.builder().put("message", "Already saved").put("saved", true).put("postId", postId).build();
+        }
+
+        SavedPost saved = SavedPost.builder().user(user).post(post).build();
+        savedPostRepository.save(saved);
+        return MapResponse.builder().put("message", "Saved").put("saved", true).put("postId", postId).build();
+    }
+
+    @Transactional
+    public MapResponse unsavePost(String userId, String postId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new com.parallaxa.api.exception.ApiException(
+                        com.parallaxa.api.exception.ErrorCode.USER_NOT_FOUND, userId));
+        Post post = postRepository.findById(postId)
+                .orElseThrow(() -> new com.parallaxa.api.exception.ApiException(
+                        com.parallaxa.api.exception.ErrorCode.POST_NOT_FOUND, postId));
+
+        savedPostRepository.findByUserAndPost(user, post).ifPresent(savedPostRepository::delete);
+        return MapResponse.builder().put("message", "Unsaved").put("saved", false).put("postId", postId).build();
+    }
+
+    @Transactional
     public PostDto repostPost(String userId, String postId) {
         return repostPost(userId, postId, null);
     }
 
     @Transactional
     public PostDto repostPost(String userId, String postId, String content) {
-        User user = userRepository.findById(userId).orElseThrow();
-        Post originalPost = postRepository.findById(postId).orElseThrow();
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new com.parallaxa.api.exception.ApiException(
+                        com.parallaxa.api.exception.ErrorCode.USER_NOT_FOUND, userId));
+        Post originalPost = postRepository.findById(postId)
+                .orElseThrow(() -> new com.parallaxa.api.exception.ApiException(
+                        com.parallaxa.api.exception.ErrorCode.POST_NOT_FOUND, postId));
 
         if (postRepository.existsByAuthorAndRepostOf(user, originalPost)) {
-            throw new IllegalArgumentException("আপনি ইতিমধ্যে এই পোস্টটি রিপোস্ট করেছেন।");
+            throw new IllegalArgumentException("You have already reposted this post.");
         }
 
         Post repost = Post.builder()
@@ -303,7 +357,9 @@ public class PostService {
     }
 
     public PageResponse<PostDto> getPostReplies(String postId, String userId) {
-        Post parentPost = postRepository.findById(postId).orElseThrow();
+        Post parentPost = postRepository.findById(postId)
+                .orElseThrow(() -> new com.parallaxa.api.exception.ApiException(
+                        com.parallaxa.api.exception.ErrorCode.POST_NOT_FOUND, postId));
         PageRequest pageRequest = PageRequest.of(0, 50);
         Page<Post> replies = postRepository.findByParentPostAndIsArchivedFalseOrderByCreatedAtDesc(parentPost, pageRequest);
 
@@ -332,11 +388,23 @@ public class PostService {
     @Transactional
     public void deletePost(String userId, String postId) {
         Post post = postRepository.findById(postId)
-                .orElseThrow(() -> new RuntimeException("Post not found"));
+                .orElseThrow(() -> new com.parallaxa.api.exception.ApiException(
+                        com.parallaxa.api.exception.ErrorCode.POST_NOT_FOUND, postId));
         if (!post.getAuthor().getId().equals(userId)) {
-            throw new RuntimeException("Unauthorized");
+            throw new com.parallaxa.api.exception.ApiException(com.parallaxa.api.exception.ErrorCode.POST_NOT_OWNED);
         }
+        performDeletePost(post);
+    }
 
+    @Transactional
+    public void adminDeletePost(String postId) {
+        Post post = postRepository.findById(postId)
+                .orElseThrow(() -> new com.parallaxa.api.exception.ApiException(
+                        com.parallaxa.api.exception.ErrorCode.POST_NOT_FOUND, postId));
+        performDeletePost(post);
+    }
+
+    private void performDeletePost(Post post) {
         // Decrement counters
         Post originalPost = post.getRepostOf();
         boolean isRepost = originalPost != null;
@@ -346,8 +414,6 @@ public class PostService {
             parent.setRepliesCount(Math.max(0, parent.getRepliesCount() - 1));
             postRepository.save(parent);
         } else {
-            // Root-level post (top-level post or repost): decrement author's post count
-            // Reposts go through this branch too since parentPost is null for reposts.
             User author = post.getAuthor();
             author.setPostsCount(Math.max(0, author.getPostsCount() - 1));
             userRepository.save(author);
@@ -358,36 +424,37 @@ public class PostService {
             postRepository.save(originalPost);
         }
 
-        // 1. Delete associated Likes
         likeRepository.deleteByPost(post);
-
-        // 2. Delete associated SavedPosts
         savedPostRepository.deleteByPost(post);
-
-        // 3. Delete notifications referring to this post
         notificationRepository.deleteByPost(post);
 
-        // 4. Handle replies (delete them)
         List<Post> replies = postRepository.findByParentPost(post);
         for (Post reply : replies) {
             likeRepository.deleteByPost(reply);
             savedPostRepository.deleteByPost(reply);
             notificationRepository.deleteByPost(reply);
+            if (reply.getHashtags() != null) {
+                reply.getHashtags().clear();
+            }
             postRepository.delete(reply);
         }
 
-        // 5. Handle reposts referring to this post (set repostOf to null)
         List<Post> reposts = postRepository.findByRepostOf(post);
         for (Post repost : reposts) {
             repost.setRepostOf(null);
             postRepository.save(repost);
         }
 
+        if (post.getHashtags() != null) {
+            post.getHashtags().clear();
+        }
         postRepository.delete(post);
     }
 
     public PageResponse<PostDto> getSavedPosts(String userId) {
-        User user = userRepository.findById(userId).orElseThrow();
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new com.parallaxa.api.exception.ApiException(
+                        com.parallaxa.api.exception.ErrorCode.USER_NOT_FOUND, userId));
         PageRequest pageRequest = PageRequest.of(0, 50);
         Page<SavedPost> savedPosts = savedPostRepository.findByUserOrderByCreatedAtDesc(user, pageRequest);
 
@@ -458,9 +525,13 @@ public class PostService {
             if (userId == null) {
                 throw new org.springframework.security.access.AccessDeniedException("Unauthorized");
             }
-            targetUser = userRepository.findById(userId).orElseThrow();
+            targetUser = userRepository.findById(userId)
+                    .orElseThrow(() -> new com.parallaxa.api.exception.ApiException(
+                            com.parallaxa.api.exception.ErrorCode.USER_NOT_FOUND, userId));
         } else {
-            targetUser = userRepository.findById(targetUserId).orElseThrow();
+            targetUser = userRepository.findById(targetUserId)
+                    .orElseThrow(() -> new com.parallaxa.api.exception.ApiException(
+                            com.parallaxa.api.exception.ErrorCode.USER_NOT_FOUND, targetUserId));
         }
 
         if (targetUser.isPrivate()) {

@@ -31,7 +31,7 @@ public class SearchController extends BaseApiController {
     @GetMapping
     public ResponseEntity<ApiResponse<Map<String, Object>>> search(
             @RequestParam String q,
-            @RequestParam(required = false) String type,
+            @RequestParam(defaultValue = "all") String type,
             @AuthenticationPrincipal UserDetails userDetails,
             HttpServletRequest request) {
 

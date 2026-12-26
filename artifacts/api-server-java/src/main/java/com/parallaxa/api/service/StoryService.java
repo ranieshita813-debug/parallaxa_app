@@ -1,8 +1,9 @@
 package com.parallaxa.api.service;
 
-import com.parallaxa.api.dto.MapResponse;
 import com.parallaxa.api.entity.Story;
 import com.parallaxa.api.entity.User;
+import com.parallaxa.api.exception.ApiException;
+import com.parallaxa.api.exception.ErrorCode;
 import com.parallaxa.api.repository.FollowRepository;
 import com.parallaxa.api.repository.StoryRepository;
 import com.parallaxa.api.repository.UserRepository;
@@ -21,8 +22,10 @@ public class StoryService {
     private final UserRepository userRepository;
     private final FollowRepository followRepository;
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> getStories(String userId) {
-        User user = userRepository.findById(userId).orElseThrow();
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND, userId));
         List<User> following = followRepository.findByFollower(user).stream()
                 .map(f -> f.getFollowing())
                 .collect(Collectors.toList());
@@ -30,13 +33,13 @@ public class StoryService {
 
         List<Story> activeStories = storyRepository.findByUserInAndExpiresAtAfterOrderByCreatedAtDesc(following, LocalDateTime.now());
 
-        // Group by user
         Map<String, List<Story>> grouped = activeStories.stream()
                 .collect(Collectors.groupingBy(s -> s.getUser().getId()));
 
         List<Map<String, Object>> result = new ArrayList<>();
         for (Map.Entry<String, List<Story>> entry : grouped.entrySet()) {
-            User storyUser = userRepository.findById(entry.getKey()).orElseThrow();
+            User storyUser = userRepository.findById(entry.getKey())
+                    .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND, entry.getKey()));
             Map<String, Object> group = new HashMap<>();
             Map<String, Object> userMap = new HashMap<>();
             userMap.put("id", storyUser.getId());
@@ -46,7 +49,6 @@ public class StoryService {
             group.put("user", userMap);
             group.put("stories", entry.getValue().stream().map(this::mapToDto).collect(Collectors.toList()));
 
-            // Dynamically calculate hasUnviewed if there are active stories in the list with viewsCount = 0
             boolean hasUnviewed = entry.getValue().stream().anyMatch(s -> s.getViewsCount() == 0);
             group.put("hasUnviewed", hasUnviewed);
 
@@ -58,27 +60,36 @@ public class StoryService {
 
     @Transactional
     public void viewStory(String storyId) {
-        storyRepository.findById(storyId).ifPresent(story -> {
-            story.setViewsCount(story.getViewsCount() + 1);
-            storyRepository.save(story);
-        });
+        Story story = storyRepository.findById(storyId)
+                .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, storyId));
+        story.setViewsCount(story.getViewsCount() + 1);
+        storyRepository.save(story);
     }
 
     @Transactional
-    public Story createStory(String userId, String mediaUrl, String mediaType, int duration) {
-        User user = userRepository.findById(userId).orElseThrow();
+    public Map<String, Object> createStory(String userId, String mediaUrl, String mediaType, int duration) {
+        if (mediaUrl == null || mediaUrl.isBlank()) {
+            throw new ApiException(ErrorCode.MISSING_REQUIRED_FIELD, "mediaUrl");
+        }
+        if (mediaType == null || mediaType.isBlank()) {
+            throw new ApiException(ErrorCode.MISSING_REQUIRED_FIELD, "mediaType");
+        }
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND, userId));
+
         Story story = Story.builder()
                 .id(UUID.randomUUID().toString())
                 .user(user)
                 .mediaUrl(mediaUrl)
                 .mediaType(mediaType)
-                .duration(duration)
+                .duration(duration > 0 ? duration : 5)
                 .expiresAt(LocalDateTime.now().plusHours(24))
                 .build();
-        return storyRepository.save(story);
+        return mapToDto(storyRepository.save(story));
     }
 
-    private Map<String, Object> mapToDto(Story story) {
+    public Map<String, Object> mapToDto(Story story) {
         Map<String, Object> dto = new HashMap<>();
         dto.put("id", story.getId());
         dto.put("userId", story.getUser().getId());

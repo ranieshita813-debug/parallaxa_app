@@ -5,10 +5,10 @@ import com.parallaxa.api.dto.CreatePostRequest;
 import com.parallaxa.api.dto.PostDto;
 import com.parallaxa.api.exception.ApiException;
 import com.parallaxa.api.exception.ErrorCode;
+import com.parallaxa.api.service.FileUploadService;
 import com.parallaxa.api.service.PostService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -23,17 +23,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * v1 Post Controller — posts, likes, saves, reposts.
- *
- * Endpoints:
- *   GET     /api/v1/posts                      — feed (paginated, public)
- *   GET     /api/v1/posts/{postId}             — post detail (public)
- *   POST    /api/v1/posts                      — create post (auth)
- *   DELETE  /api/v1/posts/{postId}             — delete post (auth, owner)
- *   POST    /api/v1/posts/{postId}/like        — like post (auth)
- *   DELETE  /api/v1/posts/{postId}/like        — unlike post (auth)
- *   GET     /api/v1/posts/saved                — saved posts (auth)
- *   GET     /api/v1/users/{userId}/posts       — user's posts (public)
+ * v1 Post Controller — posts, likes, saves, reposts, replies, explore, following.
  */
 @Validated
 @RestController
@@ -42,6 +32,7 @@ import java.util.Map;
 public class PostController extends BaseApiController {
 
     private final PostService postService;
+    private final FileUploadService fileUploadService;
 
     @GetMapping
     public ResponseEntity<ApiResponse<Map<String, Object>>> getFeed(
@@ -50,16 +41,124 @@ public class PostController extends BaseApiController {
             @AuthenticationPrincipal UserDetails userDetails,
             HttpServletRequest request) {
 
+        int safeSize = Math.max(1, Math.min(size, 100));
+        int safePage = Math.max(0, page);
         String viewerId = userDetails != null ? userDetails.getUsername() : null;
-        var feed = postService.getFeed(viewerId, size);
+        List<PostDto> all = postService.getFeed(viewerId, 200).getPosts();
+        int from = Math.min(safePage * safeSize, all.size());
+        int to = Math.min(from + safeSize, all.size());
+        List<PostDto> slice = all.subList(from, to);
 
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("posts", feed.getPosts());
-        result.put("page", page);
-        result.put("size", size);
-        result.put("total", (long) feed.getPosts().size());
+        result.put("posts", slice);
+        result.put("page", safePage);
+        result.put("size", safeSize);
+        result.put("total", (long) all.size());
 
-        return ok(paginate(ApiResponse.ok(result), page, size, (long) feed.getPosts().size()), request);
+        return ok(paginate(ApiResponse.ok(result), safePage, safeSize, all.size()), request);
+    }
+
+    @GetMapping("/following")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getFollowingFeed(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @AuthenticationPrincipal UserDetails userDetails,
+            HttpServletRequest request) {
+
+        if (userDetails == null) {
+            throw new ApiException(ErrorCode.UNAUTHORIZED);
+        }
+
+        int safeSize = Math.max(1, Math.min(size, 100));
+        int safePage = Math.max(0, page);
+        List<PostDto> all = postService.getFollowingFeed(userDetails.getUsername(), 200).getPosts();
+        int from = Math.min(safePage * safeSize, all.size());
+        int to = Math.min(from + safeSize, all.size());
+        List<PostDto> slice = all.subList(from, to);
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("posts", slice);
+        result.put("page", safePage);
+        result.put("size", safeSize);
+        result.put("total", (long) all.size());
+
+        return ok(paginate(ApiResponse.ok(result), safePage, safeSize, all.size()), request);
+    }
+
+    @GetMapping("/explore")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getExplorePosts(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @AuthenticationPrincipal UserDetails userDetails,
+            HttpServletRequest request) {
+
+        int safeSize = Math.max(1, Math.min(size, 100));
+        int safePage = Math.max(0, page);
+        String viewerId = userDetails != null ? userDetails.getUsername() : null;
+        List<PostDto> all = postService.getExplorePosts(viewerId).getPosts();
+        int from = Math.min(safePage * safeSize, all.size());
+        int to = Math.min(from + safeSize, all.size());
+        List<PostDto> slice = all.subList(from, to);
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("posts", slice);
+        result.put("page", safePage);
+        result.put("size", safeSize);
+        result.put("total", (long) all.size());
+
+        return ok(paginate(ApiResponse.ok(result), safePage, safeSize, all.size()), request);
+    }
+
+    @GetMapping("/saved")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getSavedPosts(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            HttpServletRequest request) {
+
+        if (userDetails == null) {
+            throw new ApiException(ErrorCode.UNAUTHORIZED);
+        }
+
+        int safeSize = Math.max(1, Math.min(size, 100));
+        int safePage = Math.max(0, page);
+        List<PostDto> all = postService.getSavedPosts(userDetails.getUsername()).getPosts();
+        int from = Math.min(safePage * safeSize, all.size());
+        int to = Math.min(from + safeSize, all.size());
+        List<PostDto> slice = all.subList(from, to);
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("posts", slice);
+        result.put("page", safePage);
+        result.put("size", safeSize);
+        result.put("total", (long) all.size());
+        return ok(paginate(ApiResponse.ok(result), safePage, safeSize, all.size()), request);
+    }
+
+    @GetMapping("/users/{userId}")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getUserPosts(
+            @PathVariable String userId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @AuthenticationPrincipal UserDetails userDetails,
+            HttpServletRequest request) {
+
+        int safeSize = Math.max(1, Math.min(size, 100));
+        int safePage = Math.max(0, page);
+        String viewerId = userDetails != null ? userDetails.getUsername() : null;
+        List<PostDto> all = postService.getUserPosts(viewerId, userId).getPosts();
+        int from = Math.min(safePage * safeSize, all.size());
+        int to = Math.min(from + safeSize, all.size());
+        List<PostDto> slice = all.subList(from, to);
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("posts", slice);
+        result.put("page", safePage);
+        result.put("size", safeSize);
+        result.put("total", (long) all.size());
+        return ok(paginate(ApiResponse.ok(result), safePage, safeSize, all.size()), request);
     }
 
     @GetMapping("/{postId}")
@@ -70,36 +169,83 @@ public class PostController extends BaseApiController {
 
         String viewerId = userDetails != null ? userDetails.getUsername() : null;
         PostDto post = postService.getPost(postId, viewerId);
-
-        if (post == null) {
-            throw new ApiException(ErrorCode.POST_NOT_FOUND, postId);
-        }
-
         return ok(post, request);
+    }
+
+    @GetMapping("/{postId}/replies")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getPostReplies(
+            @PathVariable String postId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @AuthenticationPrincipal UserDetails userDetails,
+            HttpServletRequest request) {
+
+        int safeSize = Math.max(1, Math.min(size, 100));
+        int safePage = Math.max(0, page);
+        String viewerId = userDetails != null ? userDetails.getUsername() : null;
+        List<PostDto> all = postService.getPostReplies(postId, viewerId).getPosts();
+        int from = Math.min(safePage * safeSize, all.size());
+        int to = Math.min(from + safeSize, all.size());
+        List<PostDto> slice = all.subList(from, to);
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("posts", slice);
+        result.put("page", safePage);
+        result.put("size", safeSize);
+        result.put("total", (long) all.size());
+        return ok(paginate(ApiResponse.ok(result), safePage, safeSize, all.size()), request);
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<ApiResponse<PostDto>> createPost(
+    public ResponseEntity<ApiResponse<PostDto>> createPostMultipart(
             @AuthenticationPrincipal UserDetails userDetails,
-            @RequestPart("content") String content,
+            @RequestParam(value = "content", required = false) String content,
             @RequestPart(value = "image", required = false) MultipartFile image,
             @RequestPart(value = "video", required = false) MultipartFile video,
-            @RequestPart(required = false) String location,
+            @RequestParam(value = "location", required = false) String location,
+            @RequestParam(value = "parentPostId", required = false) String parentPostId,
+            @RequestParam(value = "hashtags", required = false) List<String> hashtags,
             HttpServletRequest request) {
 
         if (userDetails == null) {
             throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
-        CreatePostRequest createRequest = new CreatePostRequest();
-        createRequest.setContent(content);
-        createRequest.setImageUrl(image != null ? image.getOriginalFilename() : null);
-        createRequest.setVideoUrl(video != null ? video.getOriginalFilename() : null);
-        createRequest.setLocation(location);
+        String imageUrl = null;
+        if (image != null && !image.isEmpty()) {
+            imageUrl = fileUploadService.uploadFile(image);
+        }
+        String videoUrl = null;
+        if (video != null && !video.isEmpty()) {
+            videoUrl = video.getOriginalFilename();
+        }
+
+        CreatePostRequest createRequest = CreatePostRequest.builder()
+                .content(content)
+                .imageUrl(imageUrl)
+                .videoUrl(videoUrl)
+                .location(location)
+                .parentPostId(parentPostId)
+                .hashtags(hashtags)
+                .build();
 
         PostDto created = postService.createPost(userDetails.getUsername(), createRequest);
+        return created(created, request);
+    }
 
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<PostDto>> createPostJson(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @RequestBody CreatePostRequest createRequest,
+            HttpServletRequest request) {
+
+        if (userDetails == null) {
+            throw new ApiException(ErrorCode.UNAUTHORIZED);
+        }
+
+        PostDto created = postService.createPost(userDetails.getUsername(), createRequest);
         return created(created, request);
     }
 
@@ -114,8 +260,7 @@ public class PostController extends BaseApiController {
             throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
-        postService.deletePost(postId, userDetails.getUsername());
-
+        postService.deletePost(userDetails.getUsername(), postId);
         return noContent(request);
     }
 
@@ -149,41 +294,47 @@ public class PostController extends BaseApiController {
         return ok(Map.of("liked", false, "postId", postId), request);
     }
 
-    @GetMapping("/saved")
+    @PostMapping("/{postId}/save")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> getSavedPosts(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> savePost(
             @AuthenticationPrincipal UserDetails userDetails,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size,
+            @PathVariable String postId,
             HttpServletRequest request) {
 
         if (userDetails == null) {
             throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
-        var saved = postService.getSavedPosts(userDetails.getUsername());
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("posts", saved.getPosts());
-        result.put("page", page);
-        result.put("size", size);
-        result.put("total", (long) saved.getPosts().size());
-        return ok(paginate(ApiResponse.ok(result), page, size, (long) saved.getPosts().size()), request);
+        return ok(postService.savePost(userDetails.getUsername(), postId).getData(), request);
     }
 
-    @GetMapping("/users/{userId}")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> getUserPosts(
-            @PathVariable String userId,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size,
+    @DeleteMapping("/{postId}/save")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> unsavePost(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable String postId,
             HttpServletRequest request) {
 
-        String viewerId = null;
-        var posts = postService.getUserPosts(viewerId, userId);
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("posts", posts.getPosts());
-        result.put("page", page);
-        result.put("size", size);
-        result.put("total", (long) posts.getPosts().size());
-        return ok(paginate(ApiResponse.ok(result), page, size, (long) posts.getPosts().size()), request);
+        if (userDetails == null) {
+            throw new ApiException(ErrorCode.UNAUTHORIZED);
+        }
+
+        return ok(postService.unsavePost(userDetails.getUsername(), postId).getData(), request);
+    }
+
+    @PostMapping("/{postId}/repost")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<PostDto>> repostPost(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable String postId,
+            @RequestBody(required = false) Map<String, String> body,
+            HttpServletRequest request) {
+
+        if (userDetails == null) {
+            throw new ApiException(ErrorCode.UNAUTHORIZED);
+        }
+
+        String content = body != null ? body.get("content") : null;
+        return created(postService.repostPost(userDetails.getUsername(), postId, content), request);
     }
 }

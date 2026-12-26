@@ -1,13 +1,15 @@
 package com.parallaxa.api.v1.controller;
 
 import com.parallaxa.api.dto.ApiResponse;
+import com.parallaxa.api.dto.PostDto;
 import com.parallaxa.api.dto.UserDto;
+import com.parallaxa.api.dto.UserSummaryDto;
 import com.parallaxa.api.exception.ApiException;
 import com.parallaxa.api.exception.ErrorCode;
+import com.parallaxa.api.service.PostService;
 import com.parallaxa.api.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -15,19 +17,12 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
  * v1 User Controller — profiles, follow graph, and account settings.
- *
- * Endpoints:
- *   GET    /api/v1/users/{userId}           — get user profile (public)
- *   GET    /api/v1/users/me                 — current user (auth)
- *   PUT    /api/v1/users/me                 — update profile (auth)
- *   POST   /api/v1/users/{userId}/follow    — follow user (auth)
- *   DELETE /api/v1/users/{userId}/follow    — unfollow user (auth)
- *   GET    /api/v1/users/{userId}/followers — list followers (public)
- *   GET    /api/v1/users/{userId}/following — list following (public)
  */
 @Validated
 @RestController
@@ -36,13 +31,16 @@ import java.util.Map;
 public class UserController extends BaseApiController {
 
     private final UserService userService;
+    private final PostService postService;
 
     @GetMapping("/{userId}")
     public ResponseEntity<ApiResponse<UserDto>> getUser(
             @PathVariable String userId,
+            @AuthenticationPrincipal UserDetails userDetails,
             HttpServletRequest request) {
 
-        UserDto userDto = userService.getUser(userId);
+        String id = "me".equals(userId) && userDetails != null ? userDetails.getUsername() : userId;
+        UserDto userDto = userService.getUser(id);
         return ok(userDto, request);
     }
 
@@ -114,17 +112,24 @@ public class UserController extends BaseApiController {
             @PathVariable String userId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
+            @AuthenticationPrincipal UserDetails userDetails,
             HttpServletRequest request) {
 
-        // TODO: wire up follower list pagination from FollowRepository
-        var result = Map.of(
-                "userId", userId,
-                "followers", java.util.List.of(),
-                "page", page,
-                "size", size,
-                "total", 0
-        );
-        return ok(result, request);
+        int safeSize = Math.max(1, Math.min(size, 100));
+        int safePage = Math.max(0, page);
+        String viewerId = userDetails != null ? userDetails.getUsername() : null;
+        List<UserSummaryDto> all = userService.getFollowers(userId, viewerId);
+        int from = Math.min(safePage * safeSize, all.size());
+        int to = Math.min(from + safeSize, all.size());
+        List<UserSummaryDto> slice = all.subList(from, to);
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("userId", userId);
+        result.put("followers", slice);
+        result.put("page", safePage);
+        result.put("size", safeSize);
+        result.put("total", all.size());
+        return ok(paginate(ApiResponse.ok(result), safePage, safeSize, all.size()), request);
     }
 
     @GetMapping("/{userId}/following")
@@ -132,16 +137,47 @@ public class UserController extends BaseApiController {
             @PathVariable String userId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
+            @AuthenticationPrincipal UserDetails userDetails,
             HttpServletRequest request) {
 
-        // TODO: wire up following list pagination from FollowRepository
-        var result = Map.of(
-                "userId", userId,
-                "following", java.util.List.of(),
-                "page", page,
-                "size", size,
-                "total", 0
-        );
-        return ok(result, request);
+        int safeSize = Math.max(1, Math.min(size, 100));
+        int safePage = Math.max(0, page);
+        String viewerId = userDetails != null ? userDetails.getUsername() : null;
+        List<UserSummaryDto> all = userService.getFollowing(userId, viewerId);
+        int from = Math.min(safePage * safeSize, all.size());
+        int to = Math.min(from + safeSize, all.size());
+        List<UserSummaryDto> slice = all.subList(from, to);
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("userId", userId);
+        result.put("following", slice);
+        result.put("page", safePage);
+        result.put("size", safeSize);
+        result.put("total", all.size());
+        return ok(paginate(ApiResponse.ok(result), safePage, safeSize, all.size()), request);
+    }
+
+    @GetMapping("/{userId}/posts")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getUserPosts(
+            @PathVariable String userId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @AuthenticationPrincipal UserDetails userDetails,
+            HttpServletRequest request) {
+
+        int safeSize = Math.max(1, Math.min(size, 100));
+        int safePage = Math.max(0, page);
+        String viewerId = userDetails != null ? userDetails.getUsername() : null;
+        List<PostDto> all = postService.getUserPosts(viewerId, userId).getPosts();
+        int from = Math.min(safePage * safeSize, all.size());
+        int to = Math.min(from + safeSize, all.size());
+        List<PostDto> slice = all.subList(from, to);
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("posts", slice);
+        result.put("page", safePage);
+        result.put("size", safeSize);
+        result.put("total", (long) all.size());
+        return ok(paginate(ApiResponse.ok(result), safePage, safeSize, all.size()), request);
     }
 }

@@ -19,10 +19,14 @@ public class V2UserDto {
 
     private String id;
     private String username;
+    private String email;
     private String displayName;
     private String bio;
     private String avatarUrl;
     private String website;
+    private String verificationStatus;
+    private String role;
+    private boolean twoFactorEnabled;
 
     @JsonProperty("isVerified")
     private boolean isVerified;

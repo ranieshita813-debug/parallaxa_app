@@ -32,7 +32,7 @@ public class LoginRateLimitFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
             throws ServletException, IOException {
         String uri = req.getRequestURI();
-        if (uri != null && uri.matches(".*\\/api\\/auth\\/(login|register|2fa\\/verify)")) {
+        if (uri != null && uri.matches(".*\\/api\\/(v[0-9]+\\/)?auth\\/(login|register|2fa\\/verify)")) {
             // Lazy eviction of buckets map once an hour to prevent memory leak
             long now = System.currentTimeMillis();
             synchronized (buckets) {

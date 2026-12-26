@@ -2,14 +2,18 @@ package com.parallaxa.api.service;
 
 import com.parallaxa.api.dto.MapResponse;
 import com.parallaxa.api.dto.UserDto;
+import com.parallaxa.api.dto.UserSummaryDto;
 import com.parallaxa.api.entity.Follow;
 import com.parallaxa.api.entity.User;
+import com.parallaxa.api.exception.ApiException;
+import com.parallaxa.api.exception.ErrorCode;
 import com.parallaxa.api.repository.FollowRepository;
 import com.parallaxa.api.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Map;
 
 @Service
@@ -21,25 +25,36 @@ public class UserService {
     private final NotificationService notificationService;
 
     public UserDto getUser(String userId) {
-        User user;
         if ("me".equals(userId)) {
-            throw new RuntimeException("Me alias should be handled by calling with actual ID");
-        } else {
-            user = userRepository.findById(userId)
-                    .orElseThrow(() -> new RuntimeException("User not found"));
+            throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND, userId));
         return authService.mapToDto(user);
     }
 
     @Transactional
     public UserDto updateProfile(String userId, Map<String, Object> updates) {
-        User user = userRepository.findById(userId).orElseThrow();
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND, userId));
 
-        if (updates.containsKey("displayName")) user.setDisplayName((String) updates.get("displayName"));
-        if (updates.containsKey("bio")) user.setBio((String) updates.get("bio"));
-        if (updates.containsKey("website")) user.setWebsite((String) updates.get("website"));
-        if (updates.containsKey("avatarUrl")) user.setAvatarUrl((String) updates.get("avatarUrl"));
-        if (updates.containsKey("isPrivate")) user.setPrivate((Boolean) updates.get("isPrivate"));
+        if (updates != null) {
+            if (updates.containsKey("displayName") && updates.get("displayName") instanceof String dn && !dn.isBlank()) {
+                user.setDisplayName(dn.trim());
+            }
+            if (updates.containsKey("bio") && updates.get("bio") instanceof String bio) {
+                user.setBio(bio);
+            }
+            if (updates.containsKey("website") && updates.get("website") instanceof String website) {
+                user.setWebsite(website);
+            }
+            if (updates.containsKey("avatarUrl") && updates.get("avatarUrl") instanceof String avatarUrl) {
+                user.setAvatarUrl(avatarUrl);
+            }
+            if (updates.containsKey("isPrivate") && updates.get("isPrivate") instanceof Boolean isPrivate) {
+                user.setPrivate(isPrivate);
+            }
+        }
 
         return authService.mapToDto(userRepository.save(user));
     }
@@ -47,11 +62,13 @@ public class UserService {
     @Transactional
     public MapResponse followUser(String followerId, String followingId) {
         if (followerId.equals(followingId)) {
-            throw new RuntimeException("Cannot follow yourself");
+            throw new ApiException(ErrorCode.CANNOT_FOLLOW_SELF);
         }
 
-        User follower = userRepository.findById(followerId).orElseThrow();
-        User following = userRepository.findById(followingId).orElseThrow();
+        User follower = userRepository.findById(followerId)
+                .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND, followerId));
+        User following = userRepository.findById(followingId)
+                .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND, followingId));
 
         if (followRepository.existsByFollowerAndFollowing(follower, following)) {
             return MapResponse.builder().put("message", "Already following").build();
@@ -73,8 +90,10 @@ public class UserService {
 
     @Transactional
     public MapResponse unfollowUser(String followerId, String followingId) {
-        User follower = userRepository.findById(followerId).orElseThrow();
-        User following = userRepository.findById(followingId).orElseThrow();
+        User follower = userRepository.findById(followerId)
+                .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND, followerId));
+        User following = userRepository.findById(followingId)
+                .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND, followingId));
 
         followRepository.findByFollowerAndFollowing(follower, following).ifPresent(follow -> {
             followRepository.delete(follow);
@@ -85,5 +104,45 @@ public class UserService {
         });
 
         return MapResponse.builder().put("message", "Unfollowed").build();
+    }
+
+    @Transactional(readOnly = true)
+    public List<UserSummaryDto> getFollowers(String userId, String viewerId) {
+        User target = userRepository.findById(userId)
+                .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND, userId));
+
+        User viewer = viewerId != null ? userRepository.findById(viewerId).orElse(null) : null;
+
+        return followRepository.findByFollowing(target).stream()
+                .map(Follow::getFollower)
+                .map(u -> UserSummaryDto.builder()
+                        .id(u.getId())
+                        .username(u.getUsername())
+                        .displayName(u.getDisplayName())
+                        .avatarUrl(u.getAvatarUrl())
+                        .isVerified(u.isVerified())
+                        .isFollowing(viewer != null && followRepository.existsByFollowerAndFollowing(viewer, u))
+                        .build())
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<UserSummaryDto> getFollowing(String userId, String viewerId) {
+        User target = userRepository.findById(userId)
+                .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND, userId));
+
+        User viewer = viewerId != null ? userRepository.findById(viewerId).orElse(null) : null;
+
+        return followRepository.findByFollower(target).stream()
+                .map(Follow::getFollowing)
+                .map(u -> UserSummaryDto.builder()
+                        .id(u.getId())
+                        .username(u.getUsername())
+                        .displayName(u.getDisplayName())
+                        .avatarUrl(u.getAvatarUrl())
+                        .isVerified(u.isVerified())
+                        .isFollowing(viewer != null && followRepository.existsByFollowerAndFollowing(viewer, u))
+                        .build())
+                .toList();
     }
 }

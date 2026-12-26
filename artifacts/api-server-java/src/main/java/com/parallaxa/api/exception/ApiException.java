@@ -14,7 +14,7 @@ public class ApiException extends RuntimeException {
     private final Object[] arguments;
 
     public ApiException(ErrorCode errorCode, Object... arguments) {
-        super(errorCode.getMessage());
+        super(formatMessage(errorCode.getMessage(), arguments));
         this.errorCode = errorCode;
         this.arguments = arguments;
     }
@@ -23,6 +23,17 @@ public class ApiException extends RuntimeException {
         super(message);
         this.errorCode = errorCode;
         this.arguments = arguments;
+    }
+
+    private static String formatMessage(String template, Object... arguments) {
+        if (arguments == null || arguments.length == 0) {
+            return template;
+        }
+        try {
+            return java.text.MessageFormat.format(template, arguments);
+        } catch (IllegalArgumentException e) {
+            return template;
+        }
     }
 
     public HttpStatus getHttpStatus() {

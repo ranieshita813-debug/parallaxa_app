@@ -1,11 +1,19 @@
 package com.parallaxa.api.v1.controller;
 
+import com.parallaxa.api.dto.AdminUserDto;
 import com.parallaxa.api.dto.ApiResponse;
+import com.parallaxa.api.entity.User;
 import com.parallaxa.api.exception.ApiException;
 import com.parallaxa.api.exception.ErrorCode;
-import com.parallaxa.api.service.UserService;
+import com.parallaxa.api.repository.ConversationRepository;
+import com.parallaxa.api.repository.PostRepository;
+import com.parallaxa.api.repository.StoryRepository;
+import com.parallaxa.api.repository.UserRepository;
+import com.parallaxa.api.service.PostService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -14,17 +22,11 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
  * v1 Admin Controller — administrative operations (ADMIN role required).
- *
- * Endpoints:
- *   GET     /api/v1/admin/users           — list users (admin)
- *   GET     /api/v1/admin/users/{userId}  — user detail (admin)
- *   PUT     /api/v1/admin/users/{userId}  — update user (admin)
- *   DELETE  /api/v1/admin/users/{userId}  — delete/freeze user (admin)
- *   GET     /api/v1/admin/stats           — platform stats (admin)
  */
 @Validated
 @RestController
@@ -32,7 +34,11 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class AdminController extends BaseApiController {
 
-    private final UserService userService;
+    private final UserRepository userRepository;
+    private final PostRepository postRepository;
+    private final StoryRepository storyRepository;
+    private final ConversationRepository conversationRepository;
+    private final PostService postService;
 
     @GetMapping("/users")
     @PreAuthorize("hasRole('ADMIN')")
@@ -46,18 +52,24 @@ public class AdminController extends BaseApiController {
             throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
-        // TODO: wire up paginated user list from UserRepository
+        int safePage = Math.max(0, page);
+        int safeSize = Math.max(1, Math.min(size, 100));
+        Page<User> userPage = userRepository.findAll(PageRequest.of(safePage, safeSize));
+        List<AdminUserDto> users = userPage.getContent().stream()
+                .map(AdminUserDto::from)
+                .toList();
+
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("users", java.util.List.of());
-        result.put("page", page);
-        result.put("size", size);
-        result.put("total", 0);
-        return ok(result, request);
+        result.put("users", users);
+        result.put("page", safePage);
+        result.put("size", safeSize);
+        result.put("total", userPage.getTotalElements());
+        return ok(paginate(ApiResponse.ok(result), safePage, safeSize, userPage.getTotalElements()), request);
     }
 
     @GetMapping("/users/{userId}")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> getUser(
+    public ResponseEntity<ApiResponse<AdminUserDto>> getUser(
             @AuthenticationPrincipal UserDetails userDetails,
             @PathVariable String userId,
             HttpServletRequest request) {
@@ -66,15 +78,14 @@ public class AdminController extends BaseApiController {
             throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
-        // TODO: wire up admin user detail view
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("userId", userId);
-        return ok(result, request);
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND, userId));
+        return ok(AdminUserDto.from(user), request);
     }
 
     @PutMapping("/users/{userId}")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> updateUser(
+    public ResponseEntity<ApiResponse<AdminUserDto>> updateUser(
             @AuthenticationPrincipal UserDetails userDetails,
             @PathVariable String userId,
             @RequestBody Map<String, Object> updates,
@@ -84,11 +95,33 @@ public class AdminController extends BaseApiController {
             throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
-        // TODO: wire up admin user update
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("userId", userId);
-        result.put("updated", true);
-        return ok(result, request);
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND, userId));
+
+        if (updates != null) {
+            if (updates.get("role") instanceof String role && !role.isBlank()) {
+                user.setRole(role.trim().toLowerCase());
+            }
+            if (updates.get("isFrozen") instanceof Boolean frozen) {
+                user.setFrozen(frozen);
+            } else if (updates.get("frozen") instanceof Boolean frozen) {
+                user.setFrozen(frozen);
+            }
+            if (updates.get("isVerified") instanceof Boolean verified) {
+                user.setVerified(verified);
+            } else if (updates.get("verified") instanceof Boolean verified) {
+                user.setVerified(verified);
+            }
+            if (updates.get("verificationStatus") instanceof String status && !status.isBlank()) {
+                user.setVerificationStatus(status);
+            }
+            if (updates.get("displayName") instanceof String displayName && !displayName.isBlank()) {
+                user.setDisplayName(displayName.trim());
+            }
+        }
+
+        User saved = userRepository.save(user);
+        return ok(AdminUserDto.from(saved), request);
     }
 
     @DeleteMapping("/users/{userId}")
@@ -102,7 +135,77 @@ public class AdminController extends BaseApiController {
             throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
-        // TODO: wire up admin user deletion/freeze
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND, userId));
+        user.setFrozen(true);
+        userRepository.save(user);
+        return noContent(request);
+    }
+
+    @PostMapping("/users/{userId}/freeze")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<AdminUserDto>> freezeUser(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable String userId,
+            HttpServletRequest request) {
+
+        if (userDetails == null) {
+            throw new ApiException(ErrorCode.UNAUTHORIZED);
+        }
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND, userId));
+        user.setFrozen(true);
+        return ok(AdminUserDto.from(userRepository.save(user)), request);
+    }
+
+    @PostMapping("/users/{userId}/unfreeze")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<AdminUserDto>> unfreezeUser(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable String userId,
+            HttpServletRequest request) {
+
+        if (userDetails == null) {
+            throw new ApiException(ErrorCode.UNAUTHORIZED);
+        }
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND, userId));
+        user.setFrozen(false);
+        return ok(AdminUserDto.from(userRepository.save(user)), request);
+    }
+
+    @PostMapping("/users/{userId}/approve-verification")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<AdminUserDto>> approveVerification(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable String userId,
+            HttpServletRequest request) {
+
+        if (userDetails == null) {
+            throw new ApiException(ErrorCode.UNAUTHORIZED);
+        }
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND, userId));
+        user.setVerified(true);
+        user.setVerificationStatus("approved");
+        return ok(AdminUserDto.from(userRepository.save(user)), request);
+    }
+
+    @DeleteMapping("/posts/{postId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<Void>> deletePost(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable String postId,
+            HttpServletRequest request) {
+
+        if (userDetails == null) {
+            throw new ApiException(ErrorCode.UNAUTHORIZED);
+        }
+
+        postService.adminDeletePost(postId);
         return noContent(request);
     }
 
@@ -116,11 +219,19 @@ public class AdminController extends BaseApiController {
             throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
-        // TODO: wire up real platform stats
+        long users = userRepository.count();
+        long posts = postRepository.count();
+        long stories = storyRepository.count();
+        long conversations = conversationRepository.count();
+
         Map<String, Object> stats = new LinkedHashMap<>();
-        stats.put("totalUsers", 0);
-        stats.put("totalPosts", 0);
-        stats.put("totalConversations", 0);
+        stats.put("totalUsers", users);
+        stats.put("totalPosts", posts);
+        stats.put("totalStories", stories);
+        stats.put("totalConversations", conversations);
+        stats.put("users", users);
+        stats.put("posts", posts);
+        stats.put("stories", stories);
         stats.put("uptime", System.currentTimeMillis());
         return ok(stats, request);
     }

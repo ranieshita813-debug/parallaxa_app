@@ -1,6 +1,7 @@
 package com.parallaxa.api.v1.controller;
 
 import com.parallaxa.api.dto.ApiResponse;
+import com.parallaxa.api.dto.MessageDto;
 import com.parallaxa.api.exception.ApiException;
 import com.parallaxa.api.exception.ErrorCode;
 import com.parallaxa.api.service.MessagingService;
@@ -15,17 +16,10 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
  * v1 Messaging Controller — direct messages and conversations.
- *
- * Endpoints:
- *   GET     /api/v1/messages/conversations — list conversations (auth)
- *   GET     /api/v1/messages/{conversationId} — messages in conversation (auth)
- *   POST    /api/v1/messages/{conversationId} — send message (auth)
- *   POST    /api/v1/messages/start/{userId}   — start/create conversation (auth)
  */
 @Validated
 @RestController
@@ -47,13 +41,19 @@ public class MessagingController extends BaseApiController {
             throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
+        int safePage = Math.max(0, page);
+        int safeSize = Math.max(1, Math.min(size, 100));
         List<Map<String, Object>> conversations = messagingService.getConversations(userDetails.getUsername());
+        int from = Math.min(safePage * safeSize, conversations.size());
+        int to = Math.min(from + safeSize, conversations.size());
+        List<Map<String, Object>> slice = conversations.subList(from, to);
+
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("conversations", conversations);
-        result.put("page", page);
-        result.put("size", size);
+        result.put("conversations", slice);
+        result.put("page", safePage);
+        result.put("size", safeSize);
         result.put("total", (long) conversations.size());
-        return ok(paginate(ApiResponse.ok(result), page, size, (long) conversations.size()), request);
+        return ok(paginate(ApiResponse.ok(result), safePage, safeSize, conversations.size()), request);
     }
 
     @GetMapping("/{conversationId}")
@@ -75,7 +75,7 @@ public class MessagingController extends BaseApiController {
 
     @PostMapping("/{conversationId}")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> sendMessage(
+    public ResponseEntity<ApiResponse<MessageDto>> sendMessage(
             @AuthenticationPrincipal UserDetails userDetails,
             @PathVariable String conversationId,
             @RequestBody Map<String, String> body,
@@ -85,17 +85,10 @@ public class MessagingController extends BaseApiController {
             throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
-        String content = body.get("content");
-        if (content == null || content.isBlank()) {
-            throw new ApiException(ErrorCode.MISSING_REQUIRED_FIELD, "content");
-        }
-
-        var sent = messagingService.sendMessage(userDetails.getUsername(), conversationId, content, null);
-        Map<String, Object> sentMap = new LinkedHashMap<>();
-        sentMap.put("messageId", sent.getId());
-        sentMap.put("conversationId", conversationId);
-        sentMap.put("content", content);
-        return created(sentMap, request);
+        String content = body != null ? body.get("content") : null;
+        String mediaUrl = body != null ? body.get("mediaUrl") : null;
+        var sent = messagingService.sendMessage(userDetails.getUsername(), conversationId, content, mediaUrl);
+        return created(MessageDto.from(sent), request);
     }
 
     @PostMapping("/start/{userId}")
@@ -109,13 +102,21 @@ public class MessagingController extends BaseApiController {
             throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
-        if (userDetails.getUsername().equals(userId)) {
-            throw new ApiException(ErrorCode.CANNOT_FOLLOW_SELF);
+        var result = messagingService.startConversation(userDetails.getUsername(), userId);
+        return ok(messagingService.mapConversation(result, userDetails.getUsername()), request);
+    }
+
+    @PutMapping("/{messageId}/read")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<MessageDto>> markAsRead(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable String messageId,
+            HttpServletRequest request) {
+
+        if (userDetails == null) {
+            throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
-        var result = messagingService.startConversation(userDetails.getUsername(), userId);
-        Map<String, Object> convMap = new LinkedHashMap<>();
-        convMap.put("conversationId", result.getId());
-        return ok(convMap, request);
+        return ok(messagingService.markMessageAsRead(userDetails.getUsername(), messageId), request);
     }
 }

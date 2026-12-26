@@ -41,6 +41,13 @@ public class AuthService {
             String dateOfBirthStr,
             MultipartFile faceImage
     ) {
+        if (username == null || username.isBlank()
+                || email == null || email.isBlank()
+                || password == null || password.isBlank()
+                || displayName == null || displayName.isBlank()) {
+            throw new IllegalArgumentException("username, email, password, and displayName are required");
+        }
+
         String normalizedEmail    = email.trim().toLowerCase();
         String normalizedUsername = username.trim().toLowerCase();
 

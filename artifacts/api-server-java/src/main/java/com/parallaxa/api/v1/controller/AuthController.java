@@ -164,6 +164,9 @@ public class AuthController extends BaseApiController {
             @RequestParam String username,
             HttpServletRequest request) {
 
+        if (username == null || username.isBlank()) {
+            throw new ApiException(ErrorCode.MISSING_REQUIRED_FIELD, "username");
+        }
         boolean available = authService.isUsernameAvailable(username);
         return ok(Map.of("available", available), request);
     }
@@ -173,6 +176,9 @@ public class AuthController extends BaseApiController {
             @RequestParam String username,
             HttpServletRequest request) {
 
+        if (username == null || username.isBlank()) {
+            throw new ApiException(ErrorCode.MISSING_REQUIRED_FIELD, "username");
+        }
         var suggestions = authService.suggestUsernames(username);
         return ok(Map.of("suggestions", suggestions), request);
     }

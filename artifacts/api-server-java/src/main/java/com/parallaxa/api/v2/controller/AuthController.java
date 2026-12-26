@@ -156,7 +156,89 @@ public class AuthController extends BaseV2Controller {
             @RequestParam String username,
             HttpServletRequest request) {
 
+        if (username == null || username.isBlank()) {
+            throw new ApiException(ErrorCode.MISSING_REQUIRED_FIELD, "username");
+        }
         boolean available = authService.isUsernameAvailable(username);
         return ok(Map.of("available", available), request);
+    }
+
+    @GetMapping("/suggest-usernames")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> suggestUsernames(
+            @RequestParam String username,
+            HttpServletRequest request) {
+
+        if (username == null || username.isBlank()) {
+            throw new ApiException(ErrorCode.MISSING_REQUIRED_FIELD, "username");
+        }
+        var suggestions = authService.suggestUsernames(username);
+        return ok(Map.of("suggestions", suggestions), request);
+    }
+
+    @PostMapping("/2fa/setup")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> setup2FA(
+            @AuthenticationPrincipal UserDetails userDetails,
+            HttpServletRequest request) {
+
+        if (userDetails == null) {
+            throw new ApiException(ErrorCode.UNAUTHORIZED);
+        }
+
+        var result = authService.setup2FA(userDetails.getUsername());
+        return ok(result.getData(), request);
+    }
+
+    @PostMapping("/2fa/enable")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> enable2FA(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @RequestBody Map<String, String> body,
+            HttpServletRequest request) {
+
+        if (userDetails == null) {
+            throw new ApiException(ErrorCode.UNAUTHORIZED);
+        }
+
+        String code = body.get("code");
+        if (code == null || code.isBlank()) {
+            throw new ApiException(ErrorCode.MISSING_REQUIRED_FIELD, "code");
+        }
+
+        var result = authService.enable2FA(userDetails.getUsername(), code);
+        return ok(result.getData(), request);
+    }
+
+    @PostMapping("/2fa/disable")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> disable2FA(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @RequestBody Map<String, String> body,
+            HttpServletRequest request) {
+
+        if (userDetails == null) {
+            throw new ApiException(ErrorCode.UNAUTHORIZED);
+        }
+
+        String code = body.get("code");
+        if (code == null || code.isBlank()) {
+            throw new ApiException(ErrorCode.MISSING_REQUIRED_FIELD, "code");
+        }
+
+        var result = authService.disable2FA(userDetails.getUsername(), code);
+        return ok(result.getData(), request);
+    }
+
+    @PostMapping("/2fa/verify")
+    public ResponseEntity<ApiResponse<AuthResponse>> verify2FA(
+            @RequestBody Map<String, String> body,
+            HttpServletRequest request) {
+
+        String email = body.get("email");
+        String code = body.get("code");
+
+        if (email == null || email.isBlank() || code == null || code.isBlank()) {
+            throw new ApiException(ErrorCode.MISSING_REQUIRED_FIELD, "email, code");
+        }
+
+        AuthResponse response = authService.verify2FA(email, code);
+        return ok(response, request);
     }
 }

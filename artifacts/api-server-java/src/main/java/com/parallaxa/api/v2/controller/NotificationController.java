@@ -19,11 +19,6 @@ import java.util.Map;
 
 /**
  * v2 Notification Controller — cursor-paginated notifications.
- *
- * Endpoints:
- *   GET     /api/v2/notifications
- *   PUT     /api/v2/notifications/{id}/read
- *   GET     /api/v2/notifications/unread-count
  */
 @Validated
 @RestController
@@ -45,14 +40,28 @@ public class NotificationController extends BaseV2Controller {
             throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
-        List<Map<String, Object>> notifications = notificationService.getNotifications(userDetails.getUsername(), size);
+        int safeSize = Math.max(1, Math.min(size, 100));
+        List<Map<String, Object>> all = notificationService.getNotifications(userDetails.getUsername(), 200);
+        int startIdx = 0;
+        if (cursor != null && !cursor.isBlank()) {
+            for (int i = 0; i < all.size(); i++) {
+                if (cursor.equals(all.get(i).get("id"))) {
+                    startIdx = i + 1;
+                    break;
+                }
+            }
+        }
+        int endIdx = Math.min(startIdx + safeSize, all.size());
+        List<Map<String, Object>> items = all.subList(startIdx, endIdx);
+        boolean hasNext = endIdx < all.size();
+        String nextCursor = hasNext && !items.isEmpty() ? (String) items.get(items.size() - 1).get("id") : null;
 
         Map<String, Object> data = new LinkedHashMap<>();
-        data.put("items", notifications);
-        data.put("nextCursor", null);
-        data.put("size", size);
-        data.put("hasNext", false);
-        data.put("totalElements", (long) notifications.size());
+        data.put("items", items);
+        data.put("nextCursor", nextCursor);
+        data.put("size", safeSize);
+        data.put("hasNext", hasNext);
+        data.put("totalElements", (long) all.size());
 
         return ok(data, request);
     }
@@ -68,8 +77,36 @@ public class NotificationController extends BaseV2Controller {
             throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
-        // NotificationService marks all notifications for the user as read
-        notificationService.markAsRead(userDetails.getUsername());
+        notificationService.markOneAsRead(userDetails.getUsername(), notificationId);
+        return noContent(request);
+    }
+
+    @PutMapping("/read-all")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<Map<String, Integer>>> markAllAsRead(
+            @AuthenticationPrincipal UserDetails userDetails,
+            HttpServletRequest request) {
+
+        if (userDetails == null) {
+            throw new ApiException(ErrorCode.UNAUTHORIZED);
+        }
+
+        int marked = notificationService.markAsRead(userDetails.getUsername());
+        return ok(Map.of("markedRead", marked), request);
+    }
+
+    @DeleteMapping("/{notificationId}")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<Void>> deleteNotification(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable String notificationId,
+            HttpServletRequest request) {
+
+        if (userDetails == null) {
+            throw new ApiException(ErrorCode.UNAUTHORIZED);
+        }
+
+        notificationService.deleteNotification(userDetails.getUsername(), notificationId);
         return noContent(request);
     }
 
