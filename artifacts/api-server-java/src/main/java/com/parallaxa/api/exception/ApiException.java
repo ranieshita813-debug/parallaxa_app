@@ -1,6 +1,7 @@
 package com.parallaxa.api.exception;
 
 import lombok.Getter;
+import org.springframework.http.HttpStatus;
 
 /**
  * Base checked/unchecked exception for all API-level business errors.
@@ -24,7 +25,7 @@ public class ApiException extends RuntimeException {
         this.arguments = arguments;
     }
 
-    public int getHttpStatus() {
+    public HttpStatus getHttpStatus() {
         return errorCode.getHttpStatus();
     }
 

@@ -13,6 +13,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -46,13 +47,12 @@ public class AdminController extends BaseApiController {
         }
 
         // TODO: wire up paginated user list from UserRepository
-        var result = Map.of(
-                "users", java.util.List.of(),
-                "page", page,
-                "size", size,
-                "total", 0
-        );
-        return ok(paginate(ApiResponse.ok(result), page, size, 0L), request);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("users", java.util.List.of());
+        result.put("page", page);
+        result.put("size", size);
+        result.put("total", 0);
+        return ok(result, request);
     }
 
     @GetMapping("/users/{userId}")
@@ -67,7 +67,8 @@ public class AdminController extends BaseApiController {
         }
 
         // TODO: wire up admin user detail view
-        var result = Map.of("userId", userId);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("userId", userId);
         return ok(result, request);
     }
 
@@ -84,7 +85,9 @@ public class AdminController extends BaseApiController {
         }
 
         // TODO: wire up admin user update
-        var result = Map.of("userId", userId, "updated", true);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("userId", userId);
+        result.put("updated", true);
         return ok(result, request);
     }
 
@@ -114,12 +117,11 @@ public class AdminController extends BaseApiController {
         }
 
         // TODO: wire up real platform stats
-        var stats = Map.of(
-                "totalUsers", 0,
-                "totalPosts", 0,
-                "totalConversations", 0,
-                "uptime", System.currentTimeMillis()
-        );
+        Map<String, Object> stats = new LinkedHashMap<>();
+        stats.put("totalUsers", 0);
+        stats.put("totalPosts", 0);
+        stats.put("totalConversations", 0);
+        stats.put("uptime", System.currentTimeMillis());
         return ok(stats, request);
     }
 }

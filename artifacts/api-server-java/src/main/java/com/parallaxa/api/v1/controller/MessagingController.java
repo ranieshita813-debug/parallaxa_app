@@ -13,6 +13,8 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -22,8 +24,7 @@ import java.util.Map;
  *   GET     /api/v1/messages/conversations — list conversations (auth)
  *   GET     /api/v1/messages/{conversationId} — messages in conversation (auth)
  *   POST    /api/v1/messages/{conversationId} — send message (auth)
- *   GET     /api/v1/messages/start/{userId}   — start/create conversation (auth)
- *   PUT     /api/v1/messages/{messageId}/read — mark as read (auth)
+ *   POST    /api/v1/messages/start/{userId}   — start/create conversation (auth)
  */
 @Validated
 @RestController
@@ -45,8 +46,13 @@ public class MessagingController extends BaseApiController {
             throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
-        var result = messagingService.listConversations(userDetails.getUsername(), page, size);
-        return ok(paginate(ApiResponse.ok(result), page, size, (Long) result.get("total")), request);
+        List<Map<String, Object>> conversations = messagingService.getConversations(userDetails.getUsername());
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("conversations", conversations);
+        result.put("page", page);
+        result.put("size", size);
+        result.put("total", (long) conversations.size());
+        return ok(paginate(ApiResponse.ok(result), page, size, (long) conversations.size()), request);
     }
 
     @GetMapping("/{conversationId}")
@@ -62,8 +68,8 @@ public class MessagingController extends BaseApiController {
             throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
-        var result = messagingService.getMessages(conversationId, userDetails.getUsername(), page, size);
-        return ok(paginate(ApiResponse.ok(result), page, size, (Long) result.get("total")), request);
+        Map<String, Object> result = messagingService.getMessages(userDetails.getUsername(), conversationId, null, size);
+        return ok(ApiResponse.ok(result), request);
     }
 
     @PostMapping("/{conversationId}")
@@ -83,7 +89,7 @@ public class MessagingController extends BaseApiController {
             throw new ApiException(ErrorCode.MISSING_REQUIRED_FIELD, "content");
         }
 
-        var sent = messagingService.sendMessage(conversationId, userDetails.getUsername(), content);
+        var sent = messagingService.sendMessage(userDetails.getUsername(), conversationId, content, null);
         return created(sent, request);
     }
 
@@ -104,20 +110,5 @@ public class MessagingController extends BaseApiController {
 
         var result = messagingService.startConversation(userDetails.getUsername(), userId);
         return ok(result, request);
-    }
-
-    @PutMapping("/{messageId}/read")
-    @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<ApiResponse<Void>> markAsRead(
-            @AuthenticationPrincipal UserDetails userDetails,
-            @PathVariable String messageId,
-            HttpServletRequest request) {
-
-        if (userDetails == null) {
-            throw new ApiException(ErrorCode.UNAUTHORIZED);
-        }
-
-        messagingService.markAsRead(messageId, userDetails.getUsername());
-        return noContent(request);
     }
 }

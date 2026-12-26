@@ -31,7 +31,7 @@ public class GlobalExceptionHandler {
         log.warn("API error [{}] {}: {}", requestId, ex.getErrorCode(), ex.getMessage());
 
         ErrorDetail detail = ErrorDetail.of(
-                ex.getHttpStatus(),
+                ex.getHttpStatus().value(),
                 ex.getErrorCode(),
                 ex.getMessage(),
                 request.getRequestURI(),
@@ -40,7 +40,7 @@ public class GlobalExceptionHandler {
         detail.setRequestId(requestId);
 
         ApiResponse<Void> response = ApiResponse.<Void>error(
-                HttpStatus.valueOf(ex.getHttpStatus()),
+                ex.getHttpStatus(),
                 ex.getMessage(),
                 request.getRequestURI()
         )
@@ -48,7 +48,7 @@ public class GlobalExceptionHandler {
                 .path(request.getRequestURI());
 
         // Attach the error detail as data so clients can parse structured errors
-        return ResponseEntity.status(HttpStatus.valueOf(ex.getHttpStatus()))
+        return ResponseEntity.status(ex.getHttpStatus())
                 .body(response);
     }
 

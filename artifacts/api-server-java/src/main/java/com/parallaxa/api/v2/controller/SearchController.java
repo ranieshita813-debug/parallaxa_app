@@ -38,7 +38,8 @@ public class SearchController extends BaseV2Controller {
             throw new ApiException(ErrorCode.MISSING_REQUIRED_FIELD, "q");
         }
 
-        var result = searchService.search(q, type, 0, size);
+        String currentUserId = null;
+        Map<String, Object> result = searchService.search(q, type, currentUserId);
         return ok(result, request);
     }
 }

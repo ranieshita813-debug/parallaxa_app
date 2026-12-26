@@ -5,6 +5,7 @@ import com.parallaxa.api.dto.ApiVersion;
 import com.parallaxa.api.dto.ErrorDetail;
 import com.parallaxa.api.dto.PageResponse;
 import com.parallaxa.api.exception.ErrorCode;
+import com.parallaxa.api.util.ApiVersionUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -67,7 +68,7 @@ public abstract class BaseApiController {
                 errorCode.name(), errorCode.getMessage(), (Object) arguments);
 
         ApiResponse<Void> response = ApiResponse.<Void>error(
-                HttpStatus.valueOf(errorCode.getHttpStatus()),
+                errorCode.getHttpStatus(),
                 errorCode.getMessage(),
                 request.getRequestURI()
         )

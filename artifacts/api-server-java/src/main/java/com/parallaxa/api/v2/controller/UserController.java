@@ -60,9 +60,6 @@ public class UserController extends BaseV2Controller {
                 .createdAt(userDto.getCreatedAt() != null
                         ? userDto.getCreatedAt().atZone(java.time.ZoneId.systemDefault()).toInstant()
                         : null)
-                .updatedAt(userDto.getUpdatedAt() != null
-                        ? userDto.getUpdatedAt().atZone(java.time.ZoneId.systemDefault()).toInstant()
-                        : null)
                 ._links(buildUserLinks(userId))
                 .build();
 
@@ -95,9 +92,6 @@ public class UserController extends BaseV2Controller {
                 .postsCount(userDto.getPostsCount())
                 .createdAt(userDto.getCreatedAt() != null
                         ? userDto.getCreatedAt().atZone(java.time.ZoneId.systemDefault()).toInstant()
-                        : null)
-                .updatedAt(userDto.getUpdatedAt() != null
-                        ? userDto.getUpdatedAt().atZone(java.time.ZoneId.systemDefault()).toInstant()
                         : null)
                 ._links(buildUserLinks(userDto.getId()))
                 .build();

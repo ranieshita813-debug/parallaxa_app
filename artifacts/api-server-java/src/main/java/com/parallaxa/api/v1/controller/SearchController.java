@@ -7,6 +7,8 @@ import com.parallaxa.api.service.SearchService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -30,15 +32,15 @@ public class SearchController extends BaseApiController {
     public ResponseEntity<ApiResponse<Map<String, Object>>> search(
             @RequestParam String q,
             @RequestParam(required = false) String type,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size,
+            @AuthenticationPrincipal UserDetails userDetails,
             HttpServletRequest request) {
 
         if (q == null || q.isBlank()) {
             throw new ApiException(ErrorCode.MISSING_REQUIRED_FIELD, "q");
         }
 
-        var result = searchService.search(q, type, page, size);
-        return ok(paginate(ApiResponse.ok(result), page, size, (Long) result.get("total")), request);
+        String currentUserId = userDetails != null ? userDetails.getUsername() : null;
+        Map<String, Object> result = searchService.search(q, type, currentUserId);
+        return ok(result, request);
     }
 }

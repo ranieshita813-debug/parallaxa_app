@@ -14,6 +14,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -24,7 +25,6 @@ import java.util.Map;
  *   GET     /api/v2/messages/{conversationId}
  *   POST    /api/v2/messages/{conversationId}
  *   POST    /api/v2/messages/start/{userId}
- *   PUT     /api/v2/messages/{messageId}/read
  */
 @Validated
 @RestController
@@ -46,15 +46,14 @@ public class MessagingController extends BaseV2Controller {
             throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
-        var result = messagingService.listConversations(userDetails.getUsername(), 0, size);
+        List<Map<String, Object>> conversations = messagingService.getConversations(userDetails.getUsername());
 
-        // Wrap in v2 cursor page format
         Map<String, Object> data = new LinkedHashMap<>();
-        data.put("items", result.getOrDefault("conversations", java.util.List.of()));
+        data.put("items", conversations);
         data.put("nextCursor", null);
         data.put("size", size);
         data.put("hasNext", false);
-        data.put("totalElements", result.getOrDefault("total", 0L));
+        data.put("totalElements", (long) conversations.size());
 
         return ok(data, request);
     }
@@ -72,11 +71,11 @@ public class MessagingController extends BaseV2Controller {
             throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
-        var result = messagingService.getMessages(conversationId, userDetails.getUsername(), 0, size);
+        Map<String, Object> result = messagingService.getMessages(userDetails.getUsername(), conversationId, cursor, size);
 
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("items", result.getOrDefault("messages", java.util.List.of()));
-        data.put("nextCursor", null);
+        data.put("nextCursor", result.getOrDefault("nextCursor", null));
         data.put("size", size);
         data.put("hasNext", false);
         data.put("totalElements", result.getOrDefault("total", 0L));
@@ -101,7 +100,7 @@ public class MessagingController extends BaseV2Controller {
             throw new ApiException(ErrorCode.MISSING_REQUIRED_FIELD, "content");
         }
 
-        var sent = messagingService.sendMessage(conversationId, userDetails.getUsername(), content);
+        var sent = messagingService.sendMessage(userDetails.getUsername(), conversationId, content, null);
         return created(sent, request);
     }
 
@@ -124,18 +123,4 @@ public class MessagingController extends BaseV2Controller {
         return ok(result, request);
     }
 
-    @PutMapping("/{messageId}/read")
-    @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<ApiResponse<Void>> markAsRead(
-            @AuthenticationPrincipal UserDetails userDetails,
-            @PathVariable String messageId,
-            HttpServletRequest request) {
-
-        if (userDetails == null) {
-            throw new ApiException(ErrorCode.UNAUTHORIZED);
-        }
-
-        messagingService.markAsRead(messageId, userDetails.getUsername());
-        return noContent(request);
-    }
 }

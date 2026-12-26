@@ -14,6 +14,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -22,8 +23,6 @@ import java.util.Map;
  * Endpoints:
  *   GET     /api/v2/notifications
  *   PUT     /api/v2/notifications/{id}/read
- *   PUT     /api/v2/notifications/read-all
- *   DELETE  /api/v2/notifications/{id}
  *   GET     /api/v2/notifications/unread-count
  */
 @Validated
@@ -46,14 +45,14 @@ public class NotificationController extends BaseV2Controller {
             throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
-        var result = notificationService.listNotifications(userDetails.getUsername(), 0, size);
+        List<Map<String, Object>> notifications = notificationService.getNotifications(userDetails.getUsername(), size);
 
         Map<String, Object> data = new LinkedHashMap<>();
-        data.put("items", result.getOrDefault("notifications", java.util.List.of()));
+        data.put("items", notifications);
         data.put("nextCursor", null);
         data.put("size", size);
         data.put("hasNext", false);
-        data.put("totalElements", result.getOrDefault("total", 0L));
+        data.put("totalElements", (long) notifications.size());
 
         return ok(data, request);
     }
@@ -69,36 +68,8 @@ public class NotificationController extends BaseV2Controller {
             throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
-        notificationService.markAsRead(notificationId, userDetails.getUsername());
-        return noContent(request);
-    }
-
-    @PutMapping("/read-all")
-    @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> markAllAsRead(
-            @AuthenticationPrincipal UserDetails userDetails,
-            HttpServletRequest request) {
-
-        if (userDetails == null) {
-            throw new ApiException(ErrorCode.UNAUTHORIZED);
-        }
-
-        int count = notificationService.markAllAsRead(userDetails.getUsername());
-        return ok(Map.of("markedRead", count), request);
-    }
-
-    @DeleteMapping("/{notificationId}")
-    @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<ApiResponse<Void>> deleteNotification(
-            @AuthenticationPrincipal UserDetails userDetails,
-            @PathVariable String notificationId,
-            HttpServletRequest request) {
-
-        if (userDetails == null) {
-            throw new ApiException(ErrorCode.UNAUTHORIZED);
-        }
-
-        notificationService.deleteNotification(notificationId, userDetails.getUsername());
+        // NotificationService marks all notifications for the user as read
+        notificationService.markAsRead(userDetails.getUsername());
         return noContent(request);
     }
 
@@ -112,7 +83,7 @@ public class NotificationController extends BaseV2Controller {
             throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
-        int count = notificationService.unreadCount(userDetails.getUsername());
+        int count = (int) notificationService.getUnreadCount(userDetails.getUsername());
         return ok(Map.of("unreadCount", count), request);
     }
 }

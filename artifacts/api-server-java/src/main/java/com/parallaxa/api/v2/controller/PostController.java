@@ -1,6 +1,7 @@
 package com.parallaxa.api.v2.controller;
 
 import com.parallaxa.api.dto.ApiResponse;
+import com.parallaxa.api.dto.CreatePostRequest;
 import com.parallaxa.api.dto.PostDto;
 import com.parallaxa.api.exception.ApiException;
 import com.parallaxa.api.exception.ErrorCode;
@@ -19,10 +20,11 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
  * v2 Post Controller — cursor-paginated feed, V2PostDto with HATEOAS links.
@@ -31,12 +33,9 @@ import java.util.stream.Collectors;
  *   GET     /api/v2/posts                      — cursor-paginated feed (public)
  *   GET     /api/v2/posts/{postId}             — post detail (public)
  *   POST    /api/v2/posts                      — create post (auth)
- *   PUT     /api/v2/posts/{postId}             — update post (auth, owner)
  *   DELETE  /api/v2/posts/{postId}             — delete post (auth, owner)
  *   POST    /api/v2/posts/{postId}/like        — like post (auth)
  *   DELETE  /api/v2/posts/{postId}/like        — unlike post (auth)
- *   POST    /api/v2/posts/{postId}/save        — save post (auth)
- *   DELETE  /api/v2/posts/{postId}/save        — unsave post (auth)
  *   GET     /api/v2/posts/saved                — cursor-paginated saved posts (auth)
  *   GET     /api/v2/users/{userId}/posts       — cursor-paginated user posts (public)
  */
@@ -96,31 +95,15 @@ public class PostController extends BaseV2Controller {
             throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
-        PostDto created = postService.createPost(
-                userDetails.getUsername(), content, image, video, location);
+        CreatePostRequest createRequest = new CreatePostRequest();
+        createRequest.setContent(content);
+        createRequest.setImageUrl(image != null ? image.getOriginalFilename() : null);
+        createRequest.setVideoUrl(video != null ? video.getOriginalFilename() : null);
+        createRequest.setLocation(location);
+
+        PostDto created = postService.createPost(userDetails.getUsername(), createRequest);
 
         return created(toV2(created, viewerId(userDetails)), request);
-    }
-
-    @PutMapping("/{postId}")
-    @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<ApiResponse<V2PostDto>> updatePost(
-            @AuthenticationPrincipal UserDetails userDetails,
-            @PathVariable String postId,
-            @RequestBody Map<String, Object> updates,
-            HttpServletRequest request) {
-
-        if (userDetails == null) {
-            throw new ApiException(ErrorCode.UNAUTHORIZED);
-        }
-
-        PostDto updated = postService.updatePost(postId, userDetails.getUsername(), updates);
-
-        if (updated == null) {
-            throw new ApiException(ErrorCode.POST_NOT_FOUND, postId);
-        }
-
-        return ok(toV2(updated, userDetails.getUsername()), request);
     }
 
     @DeleteMapping("/{postId}")
@@ -134,11 +117,7 @@ public class PostController extends BaseV2Controller {
             throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
-        boolean deleted = postService.deletePost(postId, userDetails.getUsername());
-
-        if (!deleted) {
-            throw new ApiException(ErrorCode.POST_NOT_FOUND, postId);
-        }
+        postService.deletePost(postId, userDetails.getUsername());
 
         return noContent(request);
     }
@@ -154,7 +133,7 @@ public class PostController extends BaseV2Controller {
             throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
-        postService.likePost(postId, userDetails.getUsername());
+        postService.likePost(userDetails.getUsername(), postId);
         return ok(Map.of("liked", true, "postId", postId), request);
     }
 
@@ -169,38 +148,8 @@ public class PostController extends BaseV2Controller {
             throw new ApiException(ErrorCode.UNAUTHORIZED);
         }
 
-        postService.unlikePost(postId, userDetails.getUsername());
+        postService.unlikePost(userDetails.getUsername(), postId);
         return ok(Map.of("liked", false, "postId", postId), request);
-    }
-
-    @PostMapping("/{postId}/save")
-    @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> savePost(
-            @AuthenticationPrincipal UserDetails userDetails,
-            @PathVariable String postId,
-            HttpServletRequest request) {
-
-        if (userDetails == null) {
-            throw new ApiException(ErrorCode.UNAUTHORIZED);
-        }
-
-        postService.savePost(postId, userDetails.getUsername());
-        return ok(Map.of("saved", true, "postId", postId), request);
-    }
-
-    @DeleteMapping("/{postId}/save")
-    @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> unsavePost(
-            @AuthenticationPrincipal UserDetails userDetails,
-            @PathVariable String postId,
-            HttpServletRequest request) {
-
-        if (userDetails == null) {
-            throw new ApiException(ErrorCode.UNAUTHORIZED);
-        }
-
-        postService.unsavePost(postId, userDetails.getUsername());
-        return ok(Map.of("saved", false, "postId", postId), request);
     }
 
     @GetMapping("/saved")
@@ -239,7 +188,7 @@ public class PostController extends BaseV2Controller {
     }
 
     private V2PostDto toV2(PostDto post, String viewerId) {
-        V2PostDto.AuthorBuilder<?, ?> builder = V2PostDto.builder()
+        V2PostDto.Builder builder = V2PostDto.builder()
                 .id(post.getId())
                 .content(post.getContent())
                 .imageUrl(post.getImageUrl())
@@ -251,10 +200,7 @@ public class PostController extends BaseV2Controller {
                 .isLiked(post.isLiked())
                 .isSaved(post.isSaved())
                 .createdAt(post.getCreatedAt() != null
-                        ? post.getCreatedAt().atZone(java.time.ZoneId.systemDefault()).toInstant()
-                        : null)
-                .updatedAt(post.getUpdatedAt() != null
-                        ? post.getUpdatedAt().atZone(java.time.ZoneId.systemDefault()).toInstant()
+                        ? post.getCreatedAt().atZone(ZoneId.systemDefault()).toInstant()
                         : null);
 
         if (post.getAuthor() != null) {

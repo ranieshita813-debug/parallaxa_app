@@ -53,7 +53,7 @@ public abstract class BaseV2Controller {
         log.warn("v2 API error {}: {}", errorCode.name(), errorCode.getMessage());
 
         ApiResponse<Void> response = ApiResponse.<Void>error(
-                HttpStatus.valueOf(errorCode.getHttpStatus()),
+                errorCode.getHttpStatus(),
                 errorCode.getMessage(),
                 request.getRequestURI()
         )
