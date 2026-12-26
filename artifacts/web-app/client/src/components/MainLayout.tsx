@@ -36,11 +36,9 @@ export const MainLayout: React.FC = () => {
           onClick={() => navigate('/feed')}
           className="flex items-center gap-2.5 px-3 mb-8 cursor-pointer"
         >
-          <img
-            src={isDark ? '/assets/images/text-logo-dark.svg' : '/assets/images/text-logo.svg'}
-            alt="Parallaxa"
-            className="h-7 object-contain"
-          />
+          <span className="text-[26px] font-extrabold tracking-tight text-[#0F172A] dark:text-white leading-none">
+            Kee
+          </span>
         </div>
 
         <nav className="flex-1 space-y-1.5">

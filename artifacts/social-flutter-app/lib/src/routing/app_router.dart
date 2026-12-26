@@ -219,12 +219,14 @@ class _ParallaxaAppBar extends StatelessWidget implements PreferredSizeWidget {
           onPressed: () => Scaffold.of(context).openDrawer(),
         ),
       ),
-      title: SvgPicture.asset(
-        'assets/images/text-logo-dark.svg',
-        height: 26,
-        width: 148,
-        fit: BoxFit.contain,
-        colorFilter: const ColorFilter.mode(Colors.black, BlendMode.srcIn),
+      title: const Text(
+        'Kee',
+        style: TextStyle(
+          fontSize: 24,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.5,
+          color: Colors.black,
+        ),
       ),
       actions: [
         IconButton(
@@ -287,14 +289,13 @@ class _AppDrawer extends StatelessWidget {
                     padding: EdgeInsets.zero,
                   ),
                   const SizedBox(width: 8),
-                  SvgPicture.asset(
-                    'assets/images/text-logo-dark.svg',
-                    height: 26,
-                    width: 148,
-                    fit: BoxFit.contain,
-                    colorFilter: const ColorFilter.mode(
-                      Colors.black,
-                      BlendMode.srcIn,
+                  const Text(
+                    'Kee',
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
+                      color: Colors.black,
                     ),
                   ),
                 ],

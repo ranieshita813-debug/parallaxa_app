@@ -9,7 +9,7 @@ class AboutScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('About Parallaxa')),
+      appBar: AppBar(title: const Text('About Kee')),
       body: const SingleChildScrollView(
         padding: EdgeInsets.all(24),
         child: Column(
@@ -19,7 +19,7 @@ class AboutScreen extends StatelessWidget {
               child: Column(
                 children: [
                   Text(
-                    'Parallaxa',
+                    'Kee',
                     style: TextStyle(
                       fontSize: 32,
                       fontWeight: FontWeight.w800,
@@ -40,7 +40,7 @@ class AboutScreen extends StatelessWidget {
             ),
             SizedBox(height: 12),
             Text(
-              'Parallaxa is a modern social networking platform designed to connect people through shared experiences, stories, and real-time messaging. Built with speed and security in mind, it provides a seamless experience for users to express themselves and discover trending content.',
+              'Kee is a modern social networking platform designed to connect people through shared experiences, stories, and real-time messaging. Built with speed and security in mind, it provides a seamless experience for users to express themselves and discover trending content.',
               style: TextStyle(
                 fontSize: 16,
                 height: 1.6,
@@ -71,7 +71,7 @@ class AboutScreen extends StatelessWidget {
             SizedBox(height: 40),
             Center(
               child: Text(
-                '© 2024 Parallaxa Inc. All rights reserved.',
+                '© 2024 Kee Inc. All rights reserved.',
                 style: TextStyle(fontSize: 14, color: AppColors.textMuted),
               ),
             ),

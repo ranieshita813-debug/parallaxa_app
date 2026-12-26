@@ -166,14 +166,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
               // Logo
               Center(
-                child: SvgPicture.asset(
-                  'assets/images/parallaxa-logo.svg',
-                  width: (screenWidth - 80).clamp(120.0, 200.0),
-                  height: 76,
-                  fit: BoxFit.contain,
-                  colorFilter: ColorFilter.mode(
-                    theme.colorScheme.primary,
-                    BlendMode.srcIn,
+                child: Text(
+                  'Kee',
+                  style: TextStyle(
+                    fontSize: 36,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                    color: theme.colorScheme.primary,
                   ),
                 ),
               ),

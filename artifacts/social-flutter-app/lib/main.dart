@@ -5,6 +5,8 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
 import 'src/routing/app_router.dart';
 import 'src/core/api_client.dart';
 import 'src/core/storage_service.dart';
@@ -25,6 +27,14 @@ void _recordCrash(Object error, StackTrace? stack) {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+  } catch (e, st) {
+    _recordCrash(e, st);
+  }
 
   FlutterError.onError = (details) {
     FlutterError.presentError(details);
@@ -182,7 +192,8 @@ class MainApp extends ConsumerWidget {
             bodyColor: baseColor,
             displayColor: baseColor,
           )
-        : GoogleFonts.ubuntuTextTheme().apply(
+        : ThemeData(brightness: brightness).textTheme.apply(
+            fontFamily: 'InstagramSans',
             bodyColor: baseColor,
             displayColor: baseColor,
           );
@@ -192,7 +203,7 @@ class MainApp extends ConsumerWidget {
       brightness: brightness,
       fontFamily: isBangla
           ? GoogleFonts.hindSiliguri().fontFamily
-          : GoogleFonts.ubuntu().fontFamily,
+          : 'InstagramSans',
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.primary,
         brightness: brightness,

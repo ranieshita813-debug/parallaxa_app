@@ -487,9 +487,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               onTap: () {
                 showAboutDialog(
                   context: context,
-                  applicationName: 'Parallaxa',
+                  applicationName: 'Kee',
                   applicationVersion: '1.0.0',
-                  applicationLegalese: '© 2026 Parallaxa',
+                  applicationLegalese: '© 2026 Kee',
                 );
               },
             ),
@@ -523,7 +523,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             const SizedBox(height: 16),
             const Center(
               child: Text(
-                'Parallaxa v1.0.0',
+                'Kee v1.0.0',
                 style: TextStyle(
                   fontSize: 13,
                   color: AppColors.mutedForeground,

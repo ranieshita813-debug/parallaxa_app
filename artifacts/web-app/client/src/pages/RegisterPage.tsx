@@ -34,12 +34,9 @@ export const RegisterPage: React.FC = () => {
     <div className="min-h-screen flex flex-col items-center justify-center bg-white dark:bg-[#0F172A] px-6 py-10">
       <div className="w-full max-w-[380px]">
         <div className="flex flex-col items-center mb-8">
-          <img src="/assets/images/parallaxa-logo.svg" alt="Parallaxa" className="w-14 h-14 mb-3" />
-          <img
-            src={isDark ? '/assets/images/text-logo-dark.svg' : '/assets/images/text-logo.svg'}
-            alt="Parallaxa"
-            className="h-6 object-contain"
-          />
+          <span className="text-[34px] font-extrabold tracking-tight text-[#0F172A] dark:text-white leading-none">
+            Kee
+          </span>
           <p className="text-[14px] text-[#94A3B8] mt-2">Create your account</p>
         </div>
 

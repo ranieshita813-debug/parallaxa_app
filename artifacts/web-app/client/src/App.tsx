@@ -23,7 +23,9 @@ const AppRoutes: React.FC = () => {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-white dark:bg-[#0F172A]">
-        <img src="/assets/images/parallaxa-logo.svg" alt="Parallaxa" className="w-16 h-16 animate-pulse" />
+        <span className="text-[32px] font-extrabold tracking-tight text-[#0F172A] dark:text-white animate-pulse">
+          Kee
+        </span>
       </div>
     );
   }

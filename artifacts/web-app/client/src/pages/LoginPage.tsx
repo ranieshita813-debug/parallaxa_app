@@ -37,16 +37,9 @@ export const LoginPage: React.FC = () => {
     <div className="min-h-screen flex flex-col items-center justify-center bg-white dark:bg-[#0F172A] px-6 py-10">
       <div className="w-full max-w-[380px]">
         <div className="flex flex-col items-center mb-10">
-          <img
-            src="/assets/images/parallaxa-logo.svg"
-            alt="Parallaxa Logo"
-            className="w-16 h-16 mb-4"
-          />
-          <img
-            src={isDark ? '/assets/images/text-logo-dark.svg' : '/assets/images/text-logo.svg'}
-            alt="Parallaxa"
-            className="h-7 object-contain"
-          />
+          <span className="text-[36px] font-extrabold tracking-tight text-[#0F172A] dark:text-white leading-none">
+            Kee
+          </span>
           <p className="text-[14px] text-[#94A3B8] mt-2">Welcome back! Sign in to continue</p>
         </div>
 

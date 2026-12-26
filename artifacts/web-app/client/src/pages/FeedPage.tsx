@@ -43,11 +43,9 @@ export const FeedPage: React.FC = () => {
     <div>
       {/* Top App Bar */}
       <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-md border-b border-[#E2E8F0] dark:border-[#334155] px-4 h-14 flex items-center justify-between">
-        <img
-          src={isDark ? '/assets/images/text-logo-dark.svg' : '/assets/images/text-logo.svg'}
-          alt="Parallaxa"
-          className="h-6 object-contain md:hidden"
-        />
+        <span className="text-[22px] font-extrabold tracking-tight text-[#0F172A] dark:text-white md:hidden">
+          Kee
+        </span>
         <span className="hidden md:block font-bold text-[18px]">Home</span>
 
         <div className="flex items-center gap-2">

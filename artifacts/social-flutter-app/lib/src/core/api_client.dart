@@ -8,7 +8,7 @@ import '../features/auth/data/auth_provider.dart';
 const String apiVersion = 'v2';
 
 class AppConfig {
-  static const String appName = 'Parallaxa';
+  static const String appName = 'Kee';
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
     defaultValue: 'https://parallaxa-backend.onrender.com/api/$apiVersion/',

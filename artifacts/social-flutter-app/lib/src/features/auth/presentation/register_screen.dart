@@ -534,14 +534,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
               // Logo
               Center(
-                child: SvgPicture.asset(
-                  'assets/images/parallaxa-logo.svg',
-                  width: (screenWidth - 120).clamp(100.0, 160.0),
-                  height: 48,
-                  fit: BoxFit.contain,
-                  colorFilter: ColorFilter.mode(
-                    theme.colorScheme.primary,
-                    BlendMode.srcIn,
+                child: Text(
+                  'Kee',
+                  style: TextStyle(
+                    fontSize: 34,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                    color: theme.colorScheme.primary,
                   ),
                 ),
               ),
